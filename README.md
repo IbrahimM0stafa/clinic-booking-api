@@ -12,16 +12,36 @@ You need Python 3.11 or newer, and Docker.
 docker compose up -d
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
+cp .env.example .env
 uvicorn app.main:app --reload
 ```
 
 Open http://localhost:8000/docs to try the endpoints.
 
-## Run the tests
+The database is published on port 5433, so it doesn't clash with a PostgreSQL server already running on 5432.
+
+## Run the checks
 
 ```bash
 python -m pytest
+ruff check .
+ruff format --check .
+mypy
+```
+
+## Structure
+
+Code is grouped by feature. Each feature has a router (HTTP), a service (business rules), models (tables) and schemas (request and response shapes).
+
+```
+app/
+  main.py      creates the app
+  core/        config, database, errors
+  doctors/
+  slots/
+  bookings/
+tests/
 ```
 
 ## Endpoints

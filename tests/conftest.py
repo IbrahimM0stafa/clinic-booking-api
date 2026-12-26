@@ -3,15 +3,15 @@
 import os
 
 TEST_DATABASE_URL = os.getenv(
-    "TEST_DATABASE_URL", "postgresql+psycopg://clinic:clinic@localhost:5432/clinic_test"
+    "TEST_DATABASE_URL", "postgresql+psycopg://clinic:clinic@localhost:5433/clinic_test"
 )
-# Must be set before the app is imported, because app.database reads it on import.
+# Must be set before the app is imported, because app.core.config reads it on import.
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app.database import Base, engine  # noqa: E402
+from app.core.database import Base, engine  # noqa: E402
 from app.main import app  # noqa: E402
 
 

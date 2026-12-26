@@ -1,47 +1,17 @@
-"""Database tables. Spring equivalent: @Entity classes."""
+"""Booking table. Spring equivalent: an @Entity class."""
 
 import enum
 from datetime import datetime
 
-from sqlalchemy import (
-    CheckConstraint,
-    DateTime,
-    ForeignKey,
-    Index,
-    String,
-    UniqueConstraint,
-    func,
-    text,
-)
+from sqlalchemy import DateTime, ForeignKey, Index, String, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.database import Base
+from app.core.database import Base
 
 
 class BookingStatus(enum.StrEnum):
     BOOKED = "booked"
     CANCELLED = "cancelled"
-
-
-class Doctor(Base):
-    __tablename__ = "doctors"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100))
-    specialty: Mapped[str] = mapped_column(String(100))
-
-
-class Slot(Base):
-    __tablename__ = "slots"
-    __table_args__ = (
-        UniqueConstraint("doctor_id", "starts_at", name="uq_slot_doctor_start"),
-        CheckConstraint("ends_at > starts_at", name="ck_slot_end_after_start"),
-    )
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"))
-    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class Booking(Base):

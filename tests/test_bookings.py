@@ -3,10 +3,11 @@ from threading import Barrier
 
 from sqlalchemy import func, select
 
-from app.database import SessionLocal
-from app.models import Booking
-from app.schemas import BookingCreate
-from app.services import ConflictError, create_booking
+from app.bookings.models import Booking
+from app.bookings.schemas import BookingCreate
+from app.bookings.service import create_booking
+from app.core.database import SessionLocal
+from app.core.errors import ConflictError
 
 PATIENT = {"patient_name": "Ali", "patient_phone": "+201000000000"}
 

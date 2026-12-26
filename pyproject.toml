@@ -1,0 +1,13 @@
+# Settings for the development tools. Dependencies are in requirements*.txt.
+
+[tool.ruff]
+target-version = "py311"
+
+[tool.ruff.lint]
+# Style (E), unused code (F), import order (I), modern syntax (UP), likely bugs (B)
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["app"]
+strict = true
