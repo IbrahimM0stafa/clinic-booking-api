@@ -12,6 +12,10 @@ class BookingCreate(BaseModel):
     slot_id: int
 
 
+class RescheduleRequest(BaseModel):
+    slot_id: int  # the new slot
+
+
 class BookingOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

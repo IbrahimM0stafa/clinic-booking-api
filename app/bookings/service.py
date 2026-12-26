@@ -8,9 +8,10 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import User
 from app.bookings.models import Booking, BookingStatus
-from app.bookings.schemas import BookingCreate
+from app.bookings.schemas import BookingCreate, RescheduleRequest
 from app.core.database import violated_constraint
 from app.core.errors import ConflictError, NotFoundError
+from app.doctors.models import Doctor
 from app.slots.models import Slot
 
 
@@ -25,6 +26,12 @@ def create_booking(db: Session, patient: User, data: BookingCreate) -> Booking:
     # "free" and both save. We try to save and let the unique index decide.
     booking = Booking(slot_id=slot.id, patient_id=patient.id)
     db.add(booking)
+    commit_booking(db)
+    return booking
+
+
+def commit_booking(db: Session) -> None:
+    """Commit, and turn a broken database rule into the matching error."""
     try:
         db.commit()
     except IntegrityError as exc:
@@ -35,10 +42,12 @@ def create_booking(db: Session, patient: User, data: BookingCreate) -> Booking:
             case "bookings_slot_id_fkey":  # the doctor removed the slot just now
                 raise NotFoundError("Slot not found") from exc
         raise  # any other broken rule is a bug, so don't hide it
-    return booking
 
 
-def cancel_booking(db: Session, patient: User, booking_id: int) -> Booking:
+def get_active_booking(
+    db: Session, patient: User, booking_id: int
+) -> tuple[Booking, Slot]:
+    """Find a booking that the patient may still change, together with its slot."""
     # Only finds the patient's own bookings. The lock makes simultaneous requests for
     # one booking wait for each other, so each one sees the latest status.
     query = (
@@ -55,8 +64,37 @@ def cancel_booking(db: Session, patient: User, booking_id: int) -> Booking:
     slot = db.get_one(Slot, booking.slot_id)
     if slot.starts_at <= datetime.now(UTC):
         raise ConflictError("This appointment has already started")
+    return booking, slot
 
+
+def cancel_booking(db: Session, patient: User, booking_id: int) -> Booking:
+    booking, _ = get_active_booking(db, patient, booking_id)
     # This also frees the slot, because the unique index only counts active bookings.
     booking.status = BookingStatus.CANCELLED.value
     db.commit()
+    return booking
+
+
+def reschedule_booking(
+    db: Session, patient: User, booking_id: int, data: RescheduleRequest
+) -> Booking:
+    booking, old_slot = get_active_booking(db, patient, booking_id)
+    new_slot = db.get(Slot, data.slot_id)
+    if new_slot is None:
+        raise NotFoundError("Slot not found")
+    if new_slot.id == old_slot.id:
+        raise ConflictError("Your booking is already in this slot")
+    if new_slot.doctor_id != old_slot.doctor_id:
+        raise ConflictError("Choose a slot with the same doctor")
+    if new_slot.starts_at <= datetime.now(UTC):
+        raise ConflictError("This slot is in the past")
+
+    # Two patients swapping slots at the same moment would wait for each other, which is
+    # a deadlock. Locking the doctor makes moves for one doctor happen one at a time.
+    db.get_one(Doctor, old_slot.doctor_id, with_for_update=True)
+
+    # One UPDATE moves the booking. If the new slot is taken, the unique index refuses
+    # it and nothing changes, so the patient keeps the original booking.
+    booking.slot_id = new_slot.id
+    commit_booking(db)
     return booking

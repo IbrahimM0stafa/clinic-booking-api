@@ -5,7 +5,7 @@ from fastapi import APIRouter
 from app.auth.dependencies import CurrentPatient
 from app.bookings import service
 from app.bookings.models import Booking
-from app.bookings.schemas import BookingCreate, BookingOut
+from app.bookings.schemas import BookingCreate, BookingOut, RescheduleRequest
 from app.core.database import Db
 
 router = APIRouter()
@@ -19,3 +19,10 @@ def create_booking(data: BookingCreate, patient: CurrentPatient, db: Db) -> Book
 @router.post("/bookings/{booking_id}/cancel", response_model=BookingOut)
 def cancel_booking(booking_id: int, patient: CurrentPatient, db: Db) -> Booking:
     return service.cancel_booking(db, patient, booking_id)
+
+
+@router.post("/bookings/{booking_id}/reschedule", response_model=BookingOut)
+def reschedule_booking(
+    booking_id: int, data: RescheduleRequest, patient: CurrentPatient, db: Db
+) -> Booking:
+    return service.reschedule_booking(db, patient, booking_id, data)
