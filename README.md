@@ -67,10 +67,11 @@ tests/
 | POST | `/auth/register` | Create a patient account (409 if the email is taken) |
 | POST | `/auth/login` | Get an access token |
 | GET | `/auth/me` | See the logged-in user |
+| POST | `/auth/change-password` | Change your own password |
 | POST | `/clinics` | Create a clinic and its first admin, platform owner only |
 | GET | `/clinics` | List clinics |
 | GET | `/clinics/{id}/doctors` | List a clinic's doctors |
-| POST | `/doctors` | Add a doctor to your clinic, admins only |
+| POST | `/doctors` | Add a doctor and their login to your clinic, admins only |
 | GET | `/doctors` | List doctors |
 | POST | `/doctors/{id}/slots` | Add a time slot |
 | GET | `/doctors/{id}/slots` | List free slots |

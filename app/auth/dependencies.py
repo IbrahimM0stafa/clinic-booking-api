@@ -40,3 +40,4 @@ def require_role(role: Role) -> Callable[[User], User]:
 
 
 CurrentAdmin = Annotated[User, Depends(require_role(Role.ADMIN))]
+CurrentPatient = Annotated[User, Depends(require_role(Role.PATIENT))]

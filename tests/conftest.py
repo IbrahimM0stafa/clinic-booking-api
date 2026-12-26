@@ -20,6 +20,7 @@ from app.auth.models import Role, User  # noqa: E402
 from app.clinics.models import Clinic  # noqa: E402
 from app.core.database import Base, SessionLocal, engine  # noqa: E402
 from app.core.security import create_access_token  # noqa: E402
+from app.doctors.models import Doctor  # noqa: E402
 from app.main import app  # noqa: E402
 from app.slots.models import Slot  # noqa: E402
 
@@ -45,48 +46,80 @@ def client(migrated_database):
         yield test_client
 
 
-def log_in_as(role: Role, clinic_id: int | None = None) -> dict[str, str]:
-    """Saves a user directly and returns the header that proves who they are.
-    This skips the password, because hashing one is slow on purpose."""
+def save_user(role: Role, clinic_id: int | None = None, name: str = "user") -> int:
+    """Saves a user directly, without hashing a password, which is slow on purpose."""
     with SessionLocal() as db:
         user = User(
-            email=f"{role.value}-{clinic_id}@example.com",
+            email=f"{name}@fixture.example.com",
             password_hash="not used",
-            full_name="Test User",
+            full_name=name,
             phone="+201000000000",
             role=role.value,
             clinic_id=clinic_id,
         )
         db.add(user)
         db.commit()
-        return {"Authorization": f"Bearer {create_access_token(user.id)}"}
+        return user.id
+
+
+def save_doctor(name: str) -> int:
+    user_id = save_user(Role.DOCTOR, clinic_id=1, name=name)
+    with SessionLocal() as db:
+        doctor = Doctor(clinic_id=1, user_id=user_id, name=name, specialty="Dentist")
+        db.add(doctor)
+        db.commit()
+        return doctor.id
+
+
+def headers_for(user_id: int) -> dict[str, str]:
+    """The header that proves who the user is."""
+    return {"Authorization": f"Bearer {create_access_token(user_id)}"}
 
 
 @pytest.fixture
 def owner_headers(client) -> dict[str, str]:
-    return log_in_as(Role.PLATFORM_OWNER)
+    return headers_for(save_user(Role.PLATFORM_OWNER, name="owner"))
 
 
 @pytest.fixture
 def admin_headers(client) -> dict[str, str]:
     """The admin of clinic 1."""
     with SessionLocal() as db:
-        clinic = Clinic(name="Nile Clinic", timezone="Africa/Cairo")
-        db.add(clinic)
+        db.add(Clinic(name="Nile Clinic", timezone="Africa/Cairo"))
         db.commit()
-        clinic_id = clinic.id
-    return log_in_as(Role.ADMIN, clinic_id)
+    return headers_for(save_user(Role.ADMIN, clinic_id=1, name="admin"))
 
 
 @pytest.fixture
-def slot_id(client, admin_headers) -> int:
-    doctor = client.post(
-        "/doctors",
-        json={"name": "Dr. Mona", "specialty": "Dentist"},
-        headers=admin_headers,
-    )
+def patient_id(client) -> int:
+    return save_user(Role.PATIENT, name="patient")
+
+
+@pytest.fixture
+def patient_headers(patient_id) -> dict[str, str]:
+    return headers_for(patient_id)
+
+
+@pytest.fixture
+def ten_patient_ids(client) -> list[int]:
+    return [save_user(Role.PATIENT, name=f"patient{n}") for n in range(10)]
+
+
+@pytest.fixture
+def doctor_id(admin_headers) -> int:
+    """Doctor 1, who works in clinic 1."""
+    return save_doctor("mona")
+
+
+@pytest.fixture
+def second_doctor_id(doctor_id) -> int:
+    return save_doctor("omar")
+
+
+@pytest.fixture
+def slot_id(client, doctor_id) -> int:
     slot = client.post(
-        f"/doctors/{doctor.json()['id']}/slots",
+        f"/doctors/{doctor_id}/slots",
         json={
             "starts_at": "2030-01-06T10:00:00+02:00",
             "ends_at": "2030-01-06T10:30:00+02:00",
@@ -96,25 +129,15 @@ def slot_id(client, admin_headers) -> int:
 
 
 @pytest.fixture
-def past_slot_id(client, admin_headers) -> int:
+def past_slot_id(doctor_id) -> int:
     """A slot that started an hour ago. Saved directly, because the API refuses it."""
-    doctor = client.post(
-        "/doctors",
-        json={"name": "Dr. Mona", "specialty": "Dentist"},
-        headers=admin_headers,
-    )
     starts_at = datetime.now(UTC) - timedelta(hours=1)
     with SessionLocal() as db:
         slot = Slot(
-            doctor_id=doctor.json()["id"],
+            doctor_id=doctor_id,
             starts_at=starts_at,
             ends_at=starts_at + timedelta(minutes=30),
         )
         db.add(slot)
         db.commit()
         return slot.id
-
-
-@pytest.fixture
-def patient_headers(client) -> dict[str, str]:
-    return log_in_as(Role.PATIENT)

@@ -6,12 +6,20 @@ from app.auth.models import Role, User
 from app.clinics.models import Clinic
 from app.core.database import SessionLocal
 
-DOCTOR = {"name": "Dr. Mona", "specialty": "Dentist"}
 ADMIN = {
     "email": "admin@example.com",
     "password": "admin-password",
     "full_name": "Sara Adel",
     "phone": "+201000000000",
+}
+DOCTOR = {
+    "specialty": "Dentist",
+    "account": {
+        "email": "mona@example.com",
+        "password": "doctor-password",
+        "full_name": "Dr. Mona",
+        "phone": "+201000000000",
+    },
 }
 CLINIC = {"name": "Delta Clinic", "timezone": "Africa/Cairo", "admin": ADMIN}
 
@@ -61,6 +69,32 @@ def test_only_admins_can_add_doctors(client, patient_headers):
     assert client.post("/doctors", json=DOCTOR).status_code == 401
     response = client.post("/doctors", json=DOCTOR, headers=patient_headers)
     assert response.status_code == 403
+
+
+def test_adding_a_doctor_creates_their_login(client, admin_headers):
+    doctor = client.post("/doctors", json=DOCTOR, headers=admin_headers)
+    assert doctor.json() == {
+        "id": 1,
+        "clinic_id": 1,
+        "name": "Dr. Mona",
+        "specialty": "Dentist",
+    }
+
+    login = client.post(
+        "/auth/login",
+        data={"username": "mona@example.com", "password": "doctor-password"},
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    assert client.get("/auth/me", headers=headers).json()["role"] == "doctor"
+
+
+def test_doctor_is_not_saved_if_the_email_is_taken(client, admin_headers):
+    client.post("/doctors", json=DOCTOR, headers=admin_headers)
+
+    response = client.post("/doctors", json=DOCTOR, headers=admin_headers)
+
+    assert response.status_code == 409
+    assert len(client.get("/doctors").json()) == 1
 
 
 def test_admin_cannot_choose_another_clinic(client, admin_headers):

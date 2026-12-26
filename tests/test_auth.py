@@ -107,3 +107,32 @@ def test_token_of_a_deleted_user_returns_401(client):
     headers = {"Authorization": f"Bearer {create_access_token(999)}"}
 
     assert client.get("/auth/me", headers=headers).status_code == 401
+
+
+def test_changing_the_password(client):
+    client.post("/auth/register", json=ALI)
+    headers = {"Authorization": f"Bearer {log_in(client).json()['access_token']}"}
+
+    response = client.post(
+        "/auth/change-password",
+        json={"current_password": ALI["password"], "new_password": "new-password"},
+        headers=headers,
+    )
+
+    assert response.status_code == 204
+    assert log_in(client).status_code == 401
+    assert log_in(client, password="new-password").status_code == 200
+
+
+def test_changing_the_password_needs_the_current_one(client):
+    client.post("/auth/register", json=ALI)
+    headers = {"Authorization": f"Bearer {log_in(client).json()['access_token']}"}
+
+    response = client.post(
+        "/auth/change-password",
+        json={"current_password": "wrong-password", "new_password": "new-password"},
+        headers=headers,
+    )
+
+    assert response.status_code == 403
+    assert log_in(client).status_code == 200

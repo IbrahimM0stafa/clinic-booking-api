@@ -2,15 +2,14 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 from app.bookings.models import BookingStatus
 
 
 class BookingCreate(BaseModel):
+    # There is no patient here: the booking belongs to whoever is logged in.
     slot_id: int
-    patient_name: str = Field(min_length=1, max_length=100)
-    patient_phone: str = Field(pattern=r"^\+?[0-9]{8,15}$")
 
 
 class BookingOut(BaseModel):
@@ -18,7 +17,6 @@ class BookingOut(BaseModel):
 
     id: int
     slot_id: int
-    patient_name: str
-    patient_phone: str
+    patient_id: int
     status: BookingStatus
     created_at: datetime

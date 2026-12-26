@@ -32,8 +32,7 @@ class Booking(Base):
     slot_id: Mapped[int] = mapped_column(
         ForeignKey("slots.id", name="bookings_slot_id_fkey")
     )
-    patient_name: Mapped[str] = mapped_column(String(100))
-    patient_phone: Mapped[str] = mapped_column(String(20))
+    patient_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     status: Mapped[str] = mapped_column(String(20), default=BookingStatus.BOOKED.value)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

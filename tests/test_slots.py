@@ -11,18 +11,10 @@ from app.slots.models import Slot
 from app.slots.schemas import SlotCreate
 from app.slots.service import create_slot
 
-PATIENT = {"patient_name": "Ali", "patient_phone": "+201000000000"}
 
-
-def test_creating_a_past_slot_returns_409(client, admin_headers):
-    doctor = client.post(
-        "/doctors",
-        json={"name": "Dr. Mona", "specialty": "Dentist"},
-        headers=admin_headers,
-    )
-
+def test_creating_a_past_slot_returns_409(client, doctor_id):
     response = client.post(
-        f"/doctors/{doctor.json()['id']}/slots",
+        f"/doctors/{doctor_id}/slots",
         json={
             "starts_at": "2020-01-06T10:00:00+02:00",
             "ends_at": "2020-01-06T10:30:00+02:00",
@@ -65,15 +57,9 @@ def test_back_to_back_slots_are_allowed(client, slot_id):
     assert response.status_code == 201
 
 
-def test_two_doctors_can_have_slots_at_the_same_time(client, slot_id, admin_headers):
-    client.post(
-        "/doctors",
-        json={"name": "Dr. Omar", "specialty": "Dentist"},
-        headers=admin_headers,
-    )
-
+def test_two_doctors_can_have_slots_at_the_same_time(client, slot_id, second_doctor_id):
     response = client.post(
-        "/doctors/2/slots",
+        f"/doctors/{second_doctor_id}/slots",
         json={
             "starts_at": "2030-01-06T10:00:00+02:00",
             "ends_at": "2030-01-06T10:30:00+02:00",
@@ -83,12 +69,7 @@ def test_two_doctors_can_have_slots_at_the_same_time(client, slot_id, admin_head
     assert response.status_code == 201
 
 
-def test_ten_overlapping_slots_at_once_give_one_slot(client, admin_headers):
-    client.post(
-        "/doctors",
-        json={"name": "Dr. Mona", "specialty": "Dentist"},
-        headers=admin_headers,
-    )
+def test_ten_overlapping_slots_at_once_give_one_slot(doctor_id):
     attempts = 10
     barrier = Barrier(attempts)  # holds every thread until all ten are ready
     first_start = datetime(2030, 1, 6, 10, 0, tzinfo=UTC)
@@ -103,7 +84,7 @@ def test_ten_overlapping_slots_at_once_give_one_slot(client, admin_headers):
             db.connection()  # connect first, so all ten start together
             barrier.wait()
             try:
-                create_slot(db, 1, data)
+                create_slot(db, doctor_id, data)
                 return "created"
             except ConflictError:
                 return "refused"
@@ -125,9 +106,7 @@ def test_removing_a_free_slot(client, slot_id):
 
 
 def test_removing_a_booked_slot_returns_409(client, slot_id, patient_headers):
-    client.post(
-        "/bookings", json={"slot_id": slot_id, **PATIENT}, headers=patient_headers
-    )
+    client.post("/bookings", json={"slot_id": slot_id}, headers=patient_headers)
 
     response = client.delete(f"/slots/{slot_id}")
 
@@ -135,11 +114,17 @@ def test_removing_a_booked_slot_returns_409(client, slot_id, patient_headers):
     assert response.json()["detail"] == "This slot has bookings"
 
 
-def test_removing_a_slot_with_a_cancelled_booking_returns_409(client, slot_id):
+def test_removing_a_slot_with_a_cancelled_booking_returns_409(
+    client, slot_id, patient_id
+):
     # Saved directly, because the API can't cancel a booking yet.
     with SessionLocal() as db:
         db.add(
-            Booking(slot_id=slot_id, status=BookingStatus.CANCELLED.value, **PATIENT)
+            Booking(
+                slot_id=slot_id,
+                patient_id=patient_id,
+                status=BookingStatus.CANCELLED.value,
+            )
         )
         db.commit()
 

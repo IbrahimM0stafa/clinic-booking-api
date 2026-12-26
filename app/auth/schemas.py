@@ -8,14 +8,20 @@ from app.auth.models import Role
 
 # Saved in lower case, so Ali@example.com and ali@example.com are the same account.
 Email = Annotated[EmailStr, AfterValidator(str.lower)]
+Password = Annotated[str, Field(min_length=8, max_length=128)]
 
 
 class RegisterRequest(BaseModel):
     # There is no role here: public registration only creates patients.
     email: Email
-    password: str = Field(min_length=8, max_length=128)
+    password: Password
     full_name: str = Field(min_length=1, max_length=100)
     phone: str = Field(pattern=r"^\+?[0-9]{8,15}$")
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: Password
 
 
 class UserOut(BaseModel):

@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.auth.models import User
 from app.bookings.models import Booking
 from app.bookings.schemas import BookingCreate
 from app.core.database import violated_constraint
@@ -12,7 +13,7 @@ from app.core.errors import ConflictError, NotFoundError
 from app.slots.models import Slot
 
 
-def create_booking(db: Session, data: BookingCreate) -> Booking:
+def create_booking(db: Session, patient: User, data: BookingCreate) -> Booking:
     slot = db.get(Slot, data.slot_id)
     if slot is None:
         raise NotFoundError("Slot not found")
@@ -21,7 +22,7 @@ def create_booking(db: Session, data: BookingCreate) -> Booking:
 
     # We do not check "is it free?" before saving. Two requests could both see
     # "free" and both save. We try to save and let the unique index decide.
-    booking = Booking(**data.model_dump())
+    booking = Booking(slot_id=slot.id, patient_id=patient.id)
     db.add(booking)
     try:
         db.commit()

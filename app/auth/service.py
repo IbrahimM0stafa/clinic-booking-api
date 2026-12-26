@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.auth.models import Role, User
 from app.auth.schemas import RegisterRequest
 from app.core.database import violated_constraint
-from app.core.errors import ConflictError, UnauthorizedError
+from app.core.errors import ConflictError, ForbiddenError, UnauthorizedError
 from app.core.security import create_access_token, hash_password, verify_password
 
 # Checked when the email is unknown, so both kinds of failure take the same time.
@@ -53,3 +53,13 @@ def log_in(db: Session, email: str, password: str) -> str:
     if user is None or not password_is_correct:
         raise UnauthorizedError("Wrong email or password")
     return create_access_token(user.id)
+
+
+def change_password(
+    db: Session, user: User, current_password: str, new_password: str
+) -> None:
+    # Ask for the current password, so a stolen token is not enough to take over.
+    if not verify_password(current_password, user.password_hash):
+        raise ForbiddenError("The current password is wrong")
+    user.password_hash = hash_password(new_password)
+    db.commit()
