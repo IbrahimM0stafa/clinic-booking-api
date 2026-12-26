@@ -5,6 +5,7 @@ There is no component scan, so every router and error handler is registered here
 
 from fastapi import FastAPI
 
+from app.auth.router import router as auth_router
 from app.bookings.router import router as bookings_router
 from app.core.errors import (
     ConflictError,
@@ -20,6 +21,7 @@ app = FastAPI(title="Clinic Booking API")
 app.add_exception_handler(NotFoundError, handle_not_found)
 app.add_exception_handler(ConflictError, handle_conflict)
 
+app.include_router(auth_router)
 app.include_router(doctors_router)
 app.include_router(slots_router)
 app.include_router(bookings_router)
