@@ -63,6 +63,8 @@ tests/
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/auth/register` | Create a patient account (409 if the email is taken) |
+| POST | `/auth/login` | Get an access token |
+| GET | `/auth/me` | See the logged-in user |
 | POST | `/doctors` | Add a doctor |
 | GET | `/doctors` | List doctors |
 | POST | `/doctors/{id}/slots` | Add a time slot |

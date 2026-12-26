@@ -2,7 +2,7 @@ from sqlalchemy import select
 
 from app.auth.models import User
 from app.core.database import SessionLocal
-from app.core.security import verify_password
+from app.core.security import create_access_token, verify_password
 
 ALI = {
     "email": "ali@example.com",
@@ -56,3 +56,54 @@ def test_short_password_is_rejected(client):
     response = client.post("/auth/register", json={**ALI, "password": "short"})
 
     assert response.status_code == 422
+
+
+def log_in(client, email=ALI["email"], password=ALI["password"]):
+    # Login takes form fields, not JSON. The OAuth2 standard names the first one
+    # "username", and we put the email in it.
+    return client.post("/auth/login", data={"username": email, "password": password})
+
+
+def test_login_gives_a_token_that_identifies_the_user(client):
+    client.post("/auth/register", json=ALI)
+
+    login = log_in(client)
+    assert login.status_code == 200
+    assert login.json()["token_type"] == "bearer"
+
+    token = login.json()["access_token"]
+    me = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert me.status_code == 200
+    assert me.json()["email"] == ALI["email"]
+
+
+def test_login_ignores_capital_letters_in_the_email(client):
+    client.post("/auth/register", json=ALI)
+
+    assert log_in(client, email="ALI@Example.com").status_code == 200
+
+
+def test_wrong_password_and_unknown_email_get_the_same_answer(client):
+    client.post("/auth/register", json=ALI)
+
+    wrong_password = log_in(client, password="wrong-password")
+    unknown_email = log_in(client, email="nobody@example.com")
+
+    assert wrong_password.status_code == unknown_email.status_code == 401
+    assert wrong_password.json() == unknown_email.json()
+
+
+def test_me_without_a_token_returns_401(client):
+    assert client.get("/auth/me").status_code == 401
+
+
+def test_me_with_an_invalid_token_returns_401(client):
+    response = client.get("/auth/me", headers={"Authorization": "Bearer nonsense"})
+
+    assert response.status_code == 401
+
+
+def test_token_of_a_deleted_user_returns_401(client):
+    headers = {"Authorization": f"Bearer {create_access_token(999)}"}
+
+    assert client.get("/auth/me", headers=headers).status_code == 401

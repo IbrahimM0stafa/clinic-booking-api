@@ -16,9 +16,19 @@ class ConflictError(Exception):
     pass
 
 
+class UnauthorizedError(Exception):
+    pass
+
+
 def handle_not_found(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=404, content={"detail": str(exc)})
 
 
 def handle_conflict(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+
+def handle_unauthorized(request: Request, exc: Exception) -> JSONResponse:
+    # The HTTP standard asks for this header on a 401: it says how to log in.
+    headers = {"WWW-Authenticate": "Bearer"}
+    return JSONResponse(status_code=401, content={"detail": str(exc)}, headers=headers)

@@ -1,0 +1,27 @@
+"""Finds the logged-in user. Spring equivalent: a JWT filter plus the principal."""
+
+from typing import Annotated
+
+from fastapi import Depends
+from fastapi.security import OAuth2PasswordBearer
+
+from app.auth.models import User
+from app.core.database import Db
+from app.core.errors import UnauthorizedError
+from app.core.security import read_access_token
+
+# Reads the "Authorization: Bearer <token>" header and returns 401 if it is missing.
+# tokenUrl tells the Authorize button in /docs where to log in.
+bearer_token = OAuth2PasswordBearer(tokenUrl="auth/login")
+
+
+def get_current_user(token: Annotated[str, Depends(bearer_token)], db: Db) -> User:
+    user_id = read_access_token(token)
+    user = db.get(User, user_id) if user_id is not None else None
+    if user is None:
+        raise UnauthorizedError("Please log in again")
+    return user
+
+
+# An endpoint with a CurrentUser parameter is only open to logged-in users.
+CurrentUser = Annotated[User, Depends(get_current_user)]
