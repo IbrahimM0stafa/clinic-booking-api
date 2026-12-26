@@ -15,6 +15,7 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
 cp .env.example .env             # then set JWT_SECRET, see the comment inside
 alembic upgrade head
+python -m app.auth.create_owner    # creates the first platform owner
 uvicorn app.main:app --reload
 ```
 
@@ -70,7 +71,7 @@ tests/
 | POST | `/doctors/{id}/slots` | Add a time slot |
 | GET | `/doctors/{id}/slots` | List free slots |
 | DELETE | `/slots/{id}` | Remove a slot (409 if it was ever booked) |
-| POST | `/bookings` | Book a slot (409 if it is taken) |
+| POST | `/bookings` | Book a slot, patients only (409 if it is taken) |
 
 ## How double-booking is prevented
 

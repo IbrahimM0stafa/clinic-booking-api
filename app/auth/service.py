@@ -15,12 +15,17 @@ UNKNOWN_USER_HASH = hash_password("no-real-user-has-this-hash")
 
 
 def register_patient(db: Session, data: RegisterRequest) -> User:
+    return create_user(db, data, Role.PATIENT)
+
+
+def create_user(db: Session, data: RegisterRequest, role: Role) -> User:
+    """Never let the role come from a public request."""
     user = User(
         email=data.email,
         password_hash=hash_password(data.password),
         full_name=data.full_name,
         phone=data.phone,
-        role=Role.PATIENT.value,
+        role=role.value,
     )
     db.add(user)
     try:

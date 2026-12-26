@@ -9,9 +9,11 @@ from app.auth.router import router as auth_router
 from app.bookings.router import router as bookings_router
 from app.core.errors import (
     ConflictError,
+    ForbiddenError,
     NotFoundError,
     UnauthorizedError,
     handle_conflict,
+    handle_forbidden,
     handle_not_found,
     handle_unauthorized,
 )
@@ -23,6 +25,7 @@ app = FastAPI(title="Clinic Booking API")
 app.add_exception_handler(NotFoundError, handle_not_found)
 app.add_exception_handler(ConflictError, handle_conflict)
 app.add_exception_handler(UnauthorizedError, handle_unauthorized)
+app.add_exception_handler(ForbiddenError, handle_forbidden)
 
 app.include_router(auth_router)
 app.include_router(doctors_router)

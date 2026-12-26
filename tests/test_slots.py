@@ -112,8 +112,10 @@ def test_removing_a_free_slot(client, slot_id):
     assert client.get("/doctors/1/slots").json() == []
 
 
-def test_removing_a_booked_slot_returns_409(client, slot_id):
-    client.post("/bookings", json={"slot_id": slot_id, **PATIENT})
+def test_removing_a_booked_slot_returns_409(client, slot_id, patient_headers):
+    client.post(
+        "/bookings", json={"slot_id": slot_id, **PATIENT}, headers=patient_headers
+    )
 
     response = client.delete(f"/slots/{slot_id}")
 

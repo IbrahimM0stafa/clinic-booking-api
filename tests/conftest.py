@@ -69,3 +69,20 @@ def past_slot_id(client) -> int:
         db.add(slot)
         db.commit()
         return slot.id
+
+
+@pytest.fixture
+def patient_headers(client) -> dict[str, str]:
+    """Registers a patient, logs in, and returns the header that proves it."""
+    account = {
+        "email": "patient@example.com",
+        "password": "patient-password",
+        "full_name": "Ali Hassan",
+        "phone": "+201000000000",
+    }
+    client.post("/auth/register", json=account)
+    login = client.post(
+        "/auth/login",
+        data={"username": account["email"], "password": account["password"]},
+    )
+    return {"Authorization": f"Bearer {login.json()['access_token']}"}

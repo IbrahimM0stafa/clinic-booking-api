@@ -1,13 +1,14 @@
 """Finds the logged-in user. Spring equivalent: a JWT filter plus the principal."""
 
+from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import Depends
 from fastapi.security import OAuth2PasswordBearer
 
-from app.auth.models import User
+from app.auth.models import Role, User
 from app.core.database import Db
-from app.core.errors import UnauthorizedError
+from app.core.errors import ForbiddenError, UnauthorizedError
 from app.core.security import read_access_token
 
 # Reads the "Authorization: Bearer <token>" header and returns 401 if it is missing.
@@ -25,3 +26,14 @@ def get_current_user(token: Annotated[str, Depends(bearer_token)], db: Db) -> Us
 
 # An endpoint with a CurrentUser parameter is only open to logged-in users.
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def require_role(role: Role) -> Callable[[User], User]:
+    """Only let users with this role in. Spring equivalent: @PreAuthorize."""
+
+    def check_role(user: CurrentUser) -> User:
+        if user.role != role.value:
+            raise ForbiddenError("You are not allowed to do this")
+        return user
+
+    return check_role

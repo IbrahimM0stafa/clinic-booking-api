@@ -4,48 +4,89 @@ from threading import Barrier
 import pytest
 from sqlalchemy import func, select
 
+from app.auth.models import Role, User
 from app.bookings.models import Booking
 from app.bookings.schemas import BookingCreate
 from app.bookings.service import create_booking
 from app.core.database import SessionLocal
 from app.core.errors import ConflictError, NotFoundError
+from app.core.security import create_access_token
 from app.slots.models import Slot
 
 PATIENT = {"patient_name": "Ali", "patient_phone": "+201000000000"}
 
 
-def test_booking_a_free_slot(client, slot_id):
-    response = client.post("/bookings", json={"slot_id": slot_id, **PATIENT})
+def test_booking_a_free_slot(client, slot_id, patient_headers):
+    response = client.post(
+        "/bookings", json={"slot_id": slot_id, **PATIENT}, headers=patient_headers
+    )
 
     assert response.status_code == 201
     assert response.json()["status"] == "booked"
 
 
-def test_booked_slot_is_no_longer_listed_as_free(client, slot_id):
+def test_booked_slot_is_no_longer_listed_as_free(client, slot_id, patient_headers):
     assert len(client.get("/doctors/1/slots").json()) == 1
 
-    client.post("/bookings", json={"slot_id": slot_id, **PATIENT})
+    client.post(
+        "/bookings", json={"slot_id": slot_id, **PATIENT}, headers=patient_headers
+    )
 
     assert client.get("/doctors/1/slots").json() == []
 
 
-def test_booking_a_taken_slot_returns_409(client, slot_id):
-    client.post("/bookings", json={"slot_id": slot_id, **PATIENT})
+def test_booking_a_taken_slot_returns_409(client, slot_id, patient_headers):
+    client.post(
+        "/bookings", json={"slot_id": slot_id, **PATIENT}, headers=patient_headers
+    )
 
-    response = client.post("/bookings", json={"slot_id": slot_id, **PATIENT})
+    response = client.post(
+        "/bookings", json={"slot_id": slot_id, **PATIENT}, headers=patient_headers
+    )
 
     assert response.status_code == 409
 
 
-def test_booking_a_past_slot_returns_409(client, past_slot_id):
-    response = client.post("/bookings", json={"slot_id": past_slot_id, **PATIENT})
+def test_booking_a_past_slot_returns_409(client, past_slot_id, patient_headers):
+    response = client.post(
+        "/bookings", json={"slot_id": past_slot_id, **PATIENT}, headers=patient_headers
+    )
 
     assert response.status_code == 409
     assert response.json()["detail"] == "This slot is in the past"
 
 
-def test_unknown_slot_returns_404(client):
-    response = client.post("/bookings", json={"slot_id": 999, **PATIENT})
+def test_booking_without_logging_in_returns_401(client, slot_id):
+    response = client.post("/bookings", json={"slot_id": slot_id, **PATIENT})
+
+    assert response.status_code == 401
+
+
+def test_only_patients_can_book(client, slot_id):
+    # Saved directly, because the API can't create staff accounts yet.
+    with SessionLocal() as db:
+        admin = User(
+            email="admin@example.com",
+            password_hash="not used",
+            full_name="Admin",
+            phone="+201000000000",
+            role=Role.ADMIN.value,
+        )
+        db.add(admin)
+        db.commit()
+        headers = {"Authorization": f"Bearer {create_access_token(admin.id)}"}
+
+    response = client.post(
+        "/bookings", json={"slot_id": slot_id, **PATIENT}, headers=headers
+    )
+
+    assert response.status_code == 403
+
+
+def test_unknown_slot_returns_404(client, patient_headers):
+    response = client.post(
+        "/bookings", json={"slot_id": 999, **PATIENT}, headers=patient_headers
+    )
 
     assert response.status_code == 404
 

@@ -17,7 +17,11 @@ class ConflictError(Exception):
 
 
 class UnauthorizedError(Exception):
-    pass
+    """We don't know who you are."""
+
+
+class ForbiddenError(Exception):
+    """We know who you are, but you may not do this."""
 
 
 def handle_not_found(request: Request, exc: Exception) -> JSONResponse:
@@ -32,3 +36,7 @@ def handle_unauthorized(request: Request, exc: Exception) -> JSONResponse:
     # The HTTP standard asks for this header on a 401: it says how to log in.
     headers = {"WWW-Authenticate": "Bearer"}
     return JSONResponse(status_code=401, content={"detail": str(exc)}, headers=headers)
+
+
+def handle_forbidden(request: Request, exc: Exception) -> JSONResponse:
+    return JSONResponse(status_code=403, content={"detail": str(exc)})
