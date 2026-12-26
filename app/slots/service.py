@@ -14,7 +14,10 @@ from app.slots.schemas import SlotCreate
 
 
 def create_slot(db: Session, doctor_id: int, data: SlotCreate) -> Slot:
-    if db.get(Doctor, doctor_id) is None:
+    # Lock the doctor's row until commit, so slots for one doctor are added one at a
+    # time. The database constraint already blocks overlaps, but without this lock
+    # simultaneous requests can deadlock and fail with a 500 instead of a 409.
+    if db.get(Doctor, doctor_id, with_for_update=True) is None:
         raise NotFoundError("Doctor not found")
     if data.starts_at <= datetime.now(UTC):
         raise ConflictError("Slot must be in the future")

@@ -73,7 +73,10 @@ Checking whether a slot is free and then saving is unsafe, because two requests 
 
 `test_ten_people_booking_at_once_gives_one_booking` checks this with ten simultaneous attempts.
 
+## How overlapping slots are prevented
+
+An exclusion constraint in PostgreSQL refuses a slot if the same doctor already has one whose time range overlaps. Back-to-back slots are allowed. The service also locks the doctor's row while adding a slot, because simultaneous inserts could otherwise deadlock.
+
 ## Known limits
 
-- Overlapping slots are allowed if their start times differ.
 - There is no login yet.
