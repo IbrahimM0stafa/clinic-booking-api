@@ -39,7 +39,7 @@ GitHub Actions runs the same checks on every pull request.
 Edit the models, then create a migration, read it, and apply it:
 
 ```bash
-alembic revision --autogenerate --rev-id 0006 -m "describe the change"
+alembic revision --autogenerate --rev-id 0007 -m "describe the change"
 alembic upgrade head
 ```
 
@@ -77,6 +77,12 @@ tests/
 | POST | `/slots` | Add a slot to your own schedule, doctors only |
 | DELETE | `/slots/{id}` | Remove your own slot, doctors only (409 if it was ever booked) |
 | POST | `/bookings` | Book a slot, patients only (409 if it is taken) |
+| GET | `/bookings/mine` | See your own bookings, patients only |
+| GET | `/bookings` | See your clinic's bookings, admins only |
+| GET | `/bookings/{id}/history` | See who booked, moved or cancelled, admins only |
+| GET | `/schedule` | See your own slots and who booked them, doctors only |
+| POST | `/bookings/{id}/reschedule` | Move your own booking to another slot with the same doctor |
+| POST | `/bookings/{id}/cancel` | Cancel your own booking, which frees the slot |
 
 ## How double-booking is prevented
 
@@ -88,6 +94,6 @@ Checking whether a slot is free and then saving is unsafe, because two requests 
 
 An exclusion constraint in PostgreSQL refuses a slot if the same doctor already has one whose time range overlaps. Back-to-back slots are allowed. The service also locks the doctor's row while adding a slot, because simultaneous inserts could otherwise deadlock.
 
-## Known limits
+## How a failed reschedule keeps the booking
 
-- Bookings can't be cancelled or moved yet.
+Rescheduling changes the slot on the existing booking in one update, instead of cancelling and booking again. If the new slot is taken, the unique index refuses the update and nothing changes.

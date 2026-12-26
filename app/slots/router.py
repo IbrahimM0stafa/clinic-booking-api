@@ -6,7 +6,7 @@ from app.auth.dependencies import CurrentDoctor
 from app.core.database import Db
 from app.slots import service
 from app.slots.models import Slot
-from app.slots.schemas import SlotCreate, SlotOut
+from app.slots.schemas import ScheduleItem, SlotCreate, SlotOut
 
 router = APIRouter()
 
@@ -24,3 +24,8 @@ def list_free_slots(doctor_id: int, db: Db) -> list[Slot]:
 @router.delete("/slots/{slot_id}", status_code=204)
 def delete_slot(slot_id: int, user: CurrentDoctor, db: Db) -> None:
     service.delete_slot(db, user, slot_id)
+
+
+@router.get("/schedule")
+def read_schedule(user: CurrentDoctor, db: Db) -> list[ScheduleItem]:
+    return service.list_schedule(db, user)

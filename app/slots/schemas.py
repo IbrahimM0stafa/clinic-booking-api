@@ -25,3 +25,16 @@ class SlotOut(BaseModel):
     doctor_id: int
     starts_at: datetime
     ends_at: datetime
+
+
+class ScheduleItem(BaseModel):
+    """One slot in a doctor's schedule. The last three are empty if it is free."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    slot_id: int
+    starts_at: datetime
+    ends_at: datetime
+    booking_id: int | None
+    patient_name: str | None
+    patient_phone: str | None

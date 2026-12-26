@@ -108,6 +108,11 @@ def patient_headers(patient_id) -> dict[str, str]:
 
 
 @pytest.fixture
+def other_patient_headers(client) -> dict[str, str]:
+    return headers_for(save_user(Role.PATIENT, name="other-patient"))
+
+
+@pytest.fixture
 def ten_patient_ids(client) -> list[int]:
     return [save_user(Role.PATIENT, name=f"patient{n}") for n in range(10)]
 
@@ -130,12 +135,23 @@ def second_doctor_headers(doctor_id) -> dict[str, str]:
 
 
 @pytest.fixture
-def other_clinic_doctor_headers(doctor_id) -> dict[str, str]:
-    """A doctor who works in another clinic, clinic 2."""
+def other_clinic_id(admin_headers) -> int:
+    """Clinic 2."""
     with SessionLocal() as db:
-        db.add(Clinic(name="Delta Clinic", timezone="Africa/Cairo"))
+        clinic = Clinic(name="Delta Clinic", timezone="Africa/Cairo")
+        db.add(clinic)
         db.commit()
-    return doctor_headers_for(save_doctor("laila", clinic_id=2))
+        return clinic.id
+
+
+@pytest.fixture
+def other_clinic_doctor_headers(doctor_id, other_clinic_id) -> dict[str, str]:
+    return doctor_headers_for(save_doctor("laila", other_clinic_id))
+
+
+@pytest.fixture
+def other_clinic_admin_headers(other_clinic_id) -> dict[str, str]:
+    return headers_for(save_user(Role.ADMIN, other_clinic_id, "other-admin"))
 
 
 @pytest.fixture
@@ -150,6 +166,29 @@ def slot_id(client, doctor_headers) -> int:
         headers=doctor_headers,
     )
     return slot.json()["id"]
+
+
+@pytest.fixture
+def later_slot_id(client, doctor_headers) -> int:
+    """Doctor 1's slot from 11:00 to 11:30, an hour after the booked one."""
+    slot = client.post(
+        "/slots",
+        json={
+            "starts_at": "2030-01-06T11:00:00+02:00",
+            "ends_at": "2030-01-06T11:30:00+02:00",
+        },
+        headers=doctor_headers,
+    )
+    return slot.json()["id"]
+
+
+@pytest.fixture
+def booking_id(client, slot_id, patient_headers) -> int:
+    """The patient's booking for doctor 1's slot."""
+    booking = client.post(
+        "/bookings", json={"slot_id": slot_id}, headers=patient_headers
+    )
+    return booking.json()["id"]
 
 
 @pytest.fixture
