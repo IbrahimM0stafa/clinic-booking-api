@@ -1,0 +1,47 @@
+# Clinic Booking API
+
+A backend for booking doctor appointments. Two patients can never book the same slot, even if they send the request at the same moment.
+
+Built with FastAPI, SQLAlchemy and PostgreSQL.
+
+## Run it
+
+You need Python 3.11 or newer, and Docker.
+
+```bash
+docker compose up -d
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+Open http://localhost:8000/docs to try the endpoints.
+
+## Run the tests
+
+```bash
+python -m pytest
+```
+
+## Endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/doctors` | Add a doctor |
+| GET | `/doctors` | List doctors |
+| POST | `/doctors/{id}/slots` | Add a time slot |
+| GET | `/doctors/{id}/slots` | List free slots |
+| POST | `/bookings` | Book a slot (409 if it is taken) |
+
+## How double-booking is prevented
+
+Checking whether a slot is free and then saving is unsafe, because two requests can both see "free" before either one saves. Instead, a partial unique index in PostgreSQL allows only one active booking per slot. The second request fails in the database and the API returns 409.
+
+`test_ten_people_booking_at_once_gives_one_booking` checks this with ten simultaneous attempts.
+
+## Known limits
+
+- Overlapping slots are allowed if their start times differ.
+- There is no login yet.
+- Tables are created on startup, without migrations.

@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: clinic
+      POSTGRES_PASSWORD: clinic
+      POSTGRES_DB: clinic
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      # Runs once, when the database is first created.
+      - ./create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql
+
+volumes:
+  db-data:
