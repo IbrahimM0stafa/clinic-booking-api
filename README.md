@@ -14,6 +14,7 @@ python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
 cp .env.example .env
+alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
@@ -30,6 +31,17 @@ ruff format --check .
 mypy
 ```
 
+GitHub Actions runs the same checks on every pull request.
+
+## Change the database
+
+Edit the models, then create a migration, read it, and apply it:
+
+```bash
+alembic revision --autogenerate --rev-id 0002 -m "describe the change"
+alembic upgrade head
+```
+
 ## Structure
 
 Code is grouped by feature. Each feature has a router (HTTP), a service (business rules), models (tables) and schemas (request and response shapes).
@@ -41,6 +53,7 @@ app/
   doctors/
   slots/
   bookings/
+migrations/    database changes, in order
 tests/
 ```
 
@@ -64,4 +77,3 @@ Checking whether a slot is free and then saving is unsafe, because two requests 
 
 - Overlapping slots are allowed if their start times differ.
 - There is no login yet.
-- Tables are created on startup, without migrations.
