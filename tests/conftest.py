@@ -135,12 +135,23 @@ def second_doctor_headers(doctor_id) -> dict[str, str]:
 
 
 @pytest.fixture
-def other_clinic_doctor_headers(doctor_id) -> dict[str, str]:
-    """A doctor who works in another clinic, clinic 2."""
+def other_clinic_id(admin_headers) -> int:
+    """Clinic 2."""
     with SessionLocal() as db:
-        db.add(Clinic(name="Delta Clinic", timezone="Africa/Cairo"))
+        clinic = Clinic(name="Delta Clinic", timezone="Africa/Cairo")
+        db.add(clinic)
         db.commit()
-    return doctor_headers_for(save_doctor("laila", clinic_id=2))
+        return clinic.id
+
+
+@pytest.fixture
+def other_clinic_doctor_headers(doctor_id, other_clinic_id) -> dict[str, str]:
+    return doctor_headers_for(save_doctor("laila", other_clinic_id))
+
+
+@pytest.fixture
+def other_clinic_admin_headers(other_clinic_id) -> dict[str, str]:
+    return headers_for(save_user(Role.ADMIN, other_clinic_id, "other-admin"))
 
 
 @pytest.fixture

@@ -77,6 +77,9 @@ tests/
 | POST | `/slots` | Add a slot to your own schedule, doctors only |
 | DELETE | `/slots/{id}` | Remove your own slot, doctors only (409 if it was ever booked) |
 | POST | `/bookings` | Book a slot, patients only (409 if it is taken) |
+| GET | `/bookings/mine` | See your own bookings, patients only |
+| GET | `/bookings` | See your clinic's bookings, admins only |
+| GET | `/schedule` | See your own slots and who booked them, doctors only |
 | POST | `/bookings/{id}/reschedule` | Move your own booking to another slot with the same doctor |
 | POST | `/bookings/{id}/cancel` | Cancel your own booking, which frees the slot |
 

@@ -2,13 +2,14 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
 from app.bookings.models import Booking, BookingStatus
-from app.bookings.schemas import BookingCreate, RescheduleRequest
+from app.bookings.schemas import BookingCreate, BookingDetails, RescheduleRequest
+from app.clinics.models import Clinic
 from app.core.database import violated_constraint
 from app.core.errors import ConflictError, NotFoundError
 from app.doctors.models import Doctor
@@ -98,3 +99,38 @@ def reschedule_booking(
     booking.slot_id = new_slot.id
     commit_booking(db)
     return booking
+
+
+def list_patient_bookings(db: Session, patient: User) -> list[BookingDetails]:
+    return find_bookings(db, Booking.patient_id == patient.id)
+
+
+def list_clinic_bookings(db: Session, admin: User) -> list[BookingDetails]:
+    # A booking has no clinic of its own. We find it through the doctor.
+    return find_bookings(db, Doctor.clinic_id == admin.clinic_id)
+
+
+def find_bookings(db: Session, allowed: ColumnElement[bool]) -> list[BookingDetails]:
+    """List bookings in order of time. Each caller must say which ones are allowed."""
+    # One query joins everything, instead of one more query per booking (N+1).
+    query = (
+        select(
+            Booking.id,
+            Booking.status,
+            Booking.created_at,
+            Booking.slot_id,
+            Slot.starts_at,
+            Slot.ends_at,
+            Clinic.name.label("clinic_name"),
+            Doctor.name.label("doctor_name"),
+            User.full_name.label("patient_name"),
+            User.phone.label("patient_phone"),
+        )
+        .join(Slot, Slot.id == Booking.slot_id)
+        .join(Doctor, Doctor.id == Slot.doctor_id)
+        .join(Clinic, Clinic.id == Doctor.clinic_id)
+        .join(User, User.id == Booking.patient_id)
+        .where(allowed)
+        .order_by(Slot.starts_at, Booking.id)
+    )
+    return [BookingDetails.model_validate(row) for row in db.execute(query)]

@@ -24,3 +24,20 @@ class BookingOut(BaseModel):
     patient_id: int
     status: BookingStatus
     created_at: datetime
+
+
+class BookingDetails(BaseModel):
+    """A booking with the names and times a person needs to read it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    status: BookingStatus
+    created_at: datetime
+    slot_id: int
+    starts_at: datetime
+    ends_at: datetime
+    clinic_name: str
+    doctor_name: str
+    patient_name: str
+    patient_phone: str

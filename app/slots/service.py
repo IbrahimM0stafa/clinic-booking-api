@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -12,7 +12,7 @@ from app.core.database import violated_constraint
 from app.core.errors import ConflictError, NotFoundError
 from app.doctors.models import Doctor
 from app.slots.models import Slot
-from app.slots.schemas import SlotCreate
+from app.slots.schemas import ScheduleItem, SlotCreate
 
 
 def create_slot(db: Session, user: User, data: SlotCreate) -> Slot:
@@ -79,3 +79,28 @@ def delete_slot(db: Session, user: User, slot_id: int) -> None:
         if violated_constraint(exc) == "bookings_slot_id_fkey":
             raise ConflictError("This slot has bookings") from exc
         raise
+
+
+def list_schedule(db: Session, user: User) -> list[ScheduleItem]:
+    """All of the doctor's slots in order of time, with the patient if booked."""
+    # An outer join keeps free slots. "Booked" must be part of the join, not of the
+    # where: otherwise slots with only cancelled bookings would disappear.
+    is_active_booking = and_(
+        Booking.slot_id == Slot.id, Booking.status == BookingStatus.BOOKED.value
+    )
+    query = (
+        select(
+            Slot.id.label("slot_id"),
+            Slot.starts_at,
+            Slot.ends_at,
+            Booking.id.label("booking_id"),
+            User.full_name.label("patient_name"),
+            User.phone.label("patient_phone"),
+        )
+        .join(Doctor, Doctor.id == Slot.doctor_id)
+        .outerjoin(Booking, is_active_booking)
+        .outerjoin(User, User.id == Booking.patient_id)
+        .where(Doctor.user_id == user.id)
+        .order_by(Slot.starts_at)
+    )
+    return [ScheduleItem.model_validate(row) for row in db.execute(query)]
