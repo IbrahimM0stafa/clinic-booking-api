@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.bookings.models import Booking, BookingStatus
+from app.core.database import violated_constraint
 from app.core.errors import ConflictError, NotFoundError
 from app.doctors.models import Doctor
 from app.slots.models import Slot
@@ -27,7 +28,9 @@ def create_slot(db: Session, doctor_id: int, data: SlotCreate) -> Slot:
         db.commit()
     except IntegrityError as exc:
         db.rollback()
-        raise ConflictError("This doctor already has a slot at that time") from exc
+        if violated_constraint(exc) in ("ex_slot_no_overlap", "uq_slot_doctor_start"):
+            raise ConflictError("This doctor already has a slot at that time") from exc
+        raise  # any other broken rule is a bug, so don't hide it
     return slot
 
 
@@ -63,4 +66,6 @@ def delete_slot(db: Session, slot_id: int) -> None:
         db.commit()
     except IntegrityError as exc:
         db.rollback()
-        raise ConflictError("This slot has bookings") from exc
+        if violated_constraint(exc) == "bookings_slot_id_fkey":
+            raise ConflictError("This slot has bookings") from exc
+        raise

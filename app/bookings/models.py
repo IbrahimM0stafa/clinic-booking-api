@@ -29,7 +29,9 @@ class Booking(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    slot_id: Mapped[int] = mapped_column(ForeignKey("slots.id"))
+    slot_id: Mapped[int] = mapped_column(
+        ForeignKey("slots.id", name="bookings_slot_id_fkey")
+    )
     patient_name: Mapped[str] = mapped_column(String(100))
     patient_phone: Mapped[str] = mapped_column(String(20))
     status: Mapped[str] = mapped_column(String(20), default=BookingStatus.BOOKED.value)

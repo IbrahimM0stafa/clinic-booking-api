@@ -1,13 +1,15 @@
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
+import pytest
 from sqlalchemy import func, select
 
 from app.bookings.models import Booking
 from app.bookings.schemas import BookingCreate
 from app.bookings.service import create_booking
 from app.core.database import SessionLocal
-from app.core.errors import ConflictError
+from app.core.errors import ConflictError, NotFoundError
+from app.slots.models import Slot
 
 PATIENT = {"patient_name": "Ali", "patient_phone": "+201000000000"}
 
@@ -46,6 +48,18 @@ def test_unknown_slot_returns_404(client):
     response = client.post("/bookings", json={"slot_id": 999, **PATIENT})
 
     assert response.status_code == 404
+
+
+def test_booking_a_slot_removed_at_the_same_moment_is_not_found(client, slot_id):
+    with SessionLocal() as db:
+        # The session remembers this slot, so create_booking still sees it after
+        # the doctor removes it. Only the foreign key notices that it is gone.
+        slot = db.get(Slot, slot_id)
+        assert slot is not None
+        client.delete(f"/slots/{slot_id}")
+
+        with pytest.raises(NotFoundError):
+            create_booking(db, BookingCreate(slot_id=slot_id, **PATIENT))
 
 
 def test_slot_time_without_timezone_is_rejected(client, slot_id):
