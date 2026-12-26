@@ -16,7 +16,10 @@ from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
+from app.auth.models import Role, User  # noqa: E402
+from app.clinics.models import Clinic  # noqa: E402
 from app.core.database import Base, SessionLocal, engine  # noqa: E402
+from app.core.security import create_access_token  # noqa: E402
 from app.main import app  # noqa: E402
 from app.slots.models import Slot  # noqa: E402
 
@@ -42,9 +45,46 @@ def client(migrated_database):
         yield test_client
 
 
+def log_in_as(role: Role, clinic_id: int | None = None) -> dict[str, str]:
+    """Saves a user directly and returns the header that proves who they are.
+    This skips the password, because hashing one is slow on purpose."""
+    with SessionLocal() as db:
+        user = User(
+            email=f"{role.value}-{clinic_id}@example.com",
+            password_hash="not used",
+            full_name="Test User",
+            phone="+201000000000",
+            role=role.value,
+            clinic_id=clinic_id,
+        )
+        db.add(user)
+        db.commit()
+        return {"Authorization": f"Bearer {create_access_token(user.id)}"}
+
+
 @pytest.fixture
-def slot_id(client) -> int:
-    doctor = client.post("/doctors", json={"name": "Dr. Mona", "specialty": "Dentist"})
+def owner_headers(client) -> dict[str, str]:
+    return log_in_as(Role.PLATFORM_OWNER)
+
+
+@pytest.fixture
+def admin_headers(client) -> dict[str, str]:
+    """The admin of clinic 1."""
+    with SessionLocal() as db:
+        clinic = Clinic(name="Nile Clinic", timezone="Africa/Cairo")
+        db.add(clinic)
+        db.commit()
+        clinic_id = clinic.id
+    return log_in_as(Role.ADMIN, clinic_id)
+
+
+@pytest.fixture
+def slot_id(client, admin_headers) -> int:
+    doctor = client.post(
+        "/doctors",
+        json={"name": "Dr. Mona", "specialty": "Dentist"},
+        headers=admin_headers,
+    )
     slot = client.post(
         f"/doctors/{doctor.json()['id']}/slots",
         json={
@@ -56,9 +96,13 @@ def slot_id(client) -> int:
 
 
 @pytest.fixture
-def past_slot_id(client) -> int:
+def past_slot_id(client, admin_headers) -> int:
     """A slot that started an hour ago. Saved directly, because the API refuses it."""
-    doctor = client.post("/doctors", json={"name": "Dr. Mona", "specialty": "Dentist"})
+    doctor = client.post(
+        "/doctors",
+        json={"name": "Dr. Mona", "specialty": "Dentist"},
+        headers=admin_headers,
+    )
     starts_at = datetime.now(UTC) - timedelta(hours=1)
     with SessionLocal() as db:
         slot = Slot(
@@ -73,16 +117,4 @@ def past_slot_id(client) -> int:
 
 @pytest.fixture
 def patient_headers(client) -> dict[str, str]:
-    """Registers a patient, logs in, and returns the header that proves it."""
-    account = {
-        "email": "patient@example.com",
-        "password": "patient-password",
-        "full_name": "Ali Hassan",
-        "phone": "+201000000000",
-    }
-    client.post("/auth/register", json=account)
-    login = client.post(
-        "/auth/login",
-        data={"username": account["email"], "password": account["password"]},
-    )
-    return {"Authorization": f"Bearer {login.json()['access_token']}"}
+    return log_in_as(Role.PATIENT)

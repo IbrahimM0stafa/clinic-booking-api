@@ -15,21 +15,27 @@ UNKNOWN_USER_HASH = hash_password("no-real-user-has-this-hash")
 
 
 def register_patient(db: Session, data: RegisterRequest) -> User:
-    return create_user(db, data, Role.PATIENT)
+    user = add_user(db, data, Role.PATIENT)
+    db.commit()
+    return user
 
 
-def create_user(db: Session, data: RegisterRequest, role: Role) -> User:
-    """Never let the role come from a public request."""
+def add_user(
+    db: Session, data: RegisterRequest, role: Role, clinic_id: int | None = None
+) -> User:
+    """Add a user without committing, so callers can save other rows with it.
+    Never let the role or the clinic come from the request."""
     user = User(
         email=data.email,
         password_hash=hash_password(data.password),
         full_name=data.full_name,
         phone=data.phone,
         role=role.value,
+        clinic_id=clinic_id,
     )
     db.add(user)
     try:
-        db.commit()
+        db.flush()
     except IntegrityError as exc:
         db.rollback()
         if violated_constraint(exc) == "uq_user_email":

@@ -7,6 +7,7 @@ from fastapi import FastAPI
 
 from app.auth.router import router as auth_router
 from app.bookings.router import router as bookings_router
+from app.clinics.router import router as clinics_router
 from app.core.errors import (
     ConflictError,
     ForbiddenError,
@@ -28,6 +29,7 @@ app.add_exception_handler(UnauthorizedError, handle_unauthorized)
 app.add_exception_handler(ForbiddenError, handle_forbidden)
 
 app.include_router(auth_router)
+app.include_router(clinics_router)
 app.include_router(doctors_router)
 app.include_router(slots_router)
 app.include_router(bookings_router)

@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from app.auth.models import Role
 from app.auth.schemas import RegisterRequest
-from app.auth.service import create_user
+from app.auth.service import add_user
 from app.core.database import SessionLocal
 from app.core.errors import ConflictError
 
@@ -29,7 +29,8 @@ def main() -> None:
 
     with SessionLocal() as db:
         try:
-            owner = create_user(db, data, Role.PLATFORM_OWNER)
+            owner = add_user(db, data, Role.PLATFORM_OWNER)
+            db.commit()
         except ConflictError as exc:
             raise SystemExit(str(exc)) from None
         print(f"Platform owner created: {owner.email}")

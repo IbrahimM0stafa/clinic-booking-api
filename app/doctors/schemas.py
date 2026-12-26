@@ -12,3 +12,4 @@ class DoctorOut(DoctorCreate):
     model_config = ConfigDict(from_attributes=True)  # allows building from a table row
 
     id: int
+    clinic_id: int

@@ -14,8 +14,12 @@ from app.slots.service import create_slot
 PATIENT = {"patient_name": "Ali", "patient_phone": "+201000000000"}
 
 
-def test_creating_a_past_slot_returns_409(client):
-    doctor = client.post("/doctors", json={"name": "Dr. Mona", "specialty": "Dentist"})
+def test_creating_a_past_slot_returns_409(client, admin_headers):
+    doctor = client.post(
+        "/doctors",
+        json={"name": "Dr. Mona", "specialty": "Dentist"},
+        headers=admin_headers,
+    )
 
     response = client.post(
         f"/doctors/{doctor.json()['id']}/slots",
@@ -61,8 +65,12 @@ def test_back_to_back_slots_are_allowed(client, slot_id):
     assert response.status_code == 201
 
 
-def test_two_doctors_can_have_slots_at_the_same_time(client, slot_id):
-    client.post("/doctors", json={"name": "Dr. Omar", "specialty": "Dentist"})
+def test_two_doctors_can_have_slots_at_the_same_time(client, slot_id, admin_headers):
+    client.post(
+        "/doctors",
+        json={"name": "Dr. Omar", "specialty": "Dentist"},
+        headers=admin_headers,
+    )
 
     response = client.post(
         "/doctors/2/slots",
@@ -75,8 +83,12 @@ def test_two_doctors_can_have_slots_at_the_same_time(client, slot_id):
     assert response.status_code == 201
 
 
-def test_ten_overlapping_slots_at_once_give_one_slot(client):
-    client.post("/doctors", json={"name": "Dr. Mona", "specialty": "Dentist"})
+def test_ten_overlapping_slots_at_once_give_one_slot(client, admin_headers):
+    client.post(
+        "/doctors",
+        json={"name": "Dr. Mona", "specialty": "Dentist"},
+        headers=admin_headers,
+    )
     attempts = 10
     barrier = Barrier(attempts)  # holds every thread until all ten are ready
     first_start = datetime(2030, 1, 6, 10, 0, tzinfo=UTC)
