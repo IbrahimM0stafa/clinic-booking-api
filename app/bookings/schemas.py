@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from app.bookings.models import BookingStatus
+from app.bookings.models import BookingEventType, BookingStatus
 
 
 class BookingCreate(BaseModel):
@@ -41,3 +41,13 @@ class BookingDetails(BaseModel):
     doctor_name: str
     patient_name: str
     patient_phone: str
+
+
+class BookingEventOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    type: BookingEventType
+    created_at: datetime
+    by: str
+    starts_at: datetime
+    old_starts_at: datetime | None  # only when it moved

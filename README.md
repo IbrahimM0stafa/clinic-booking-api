@@ -39,7 +39,7 @@ GitHub Actions runs the same checks on every pull request.
 Edit the models, then create a migration, read it, and apply it:
 
 ```bash
-alembic revision --autogenerate --rev-id 0006 -m "describe the change"
+alembic revision --autogenerate --rev-id 0007 -m "describe the change"
 alembic upgrade head
 ```
 
@@ -79,6 +79,7 @@ tests/
 | POST | `/bookings` | Book a slot, patients only (409 if it is taken) |
 | GET | `/bookings/mine` | See your own bookings, patients only |
 | GET | `/bookings` | See your clinic's bookings, admins only |
+| GET | `/bookings/{id}/history` | See who booked, moved or cancelled, admins only |
 | GET | `/schedule` | See your own slots and who booked them, doctors only |
 | POST | `/bookings/{id}/reschedule` | Move your own booking to another slot with the same doctor |
 | POST | `/bookings/{id}/cancel` | Cancel your own booking, which frees the slot |

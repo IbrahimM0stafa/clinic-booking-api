@@ -8,6 +8,7 @@ from app.bookings.models import Booking
 from app.bookings.schemas import (
     BookingCreate,
     BookingDetails,
+    BookingEventOut,
     BookingOut,
     RescheduleRequest,
 )
@@ -41,3 +42,8 @@ def list_my_bookings(patient: CurrentPatient, db: Db) -> list[BookingDetails]:
 @router.get("/bookings")
 def list_clinic_bookings(admin: CurrentAdmin, db: Db) -> list[BookingDetails]:
     return service.list_clinic_bookings(db, admin)
+
+
+@router.get("/bookings/{booking_id}/history")
+def read_history(booking_id: int, admin: CurrentAdmin, db: Db) -> list[BookingEventOut]:
+    return service.list_booking_events(db, admin, booking_id)

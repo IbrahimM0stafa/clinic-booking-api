@@ -4,11 +4,16 @@ from datetime import UTC, datetime
 
 from sqlalchemy import ColumnElement, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.auth.models import User
-from app.bookings.models import Booking, BookingStatus
-from app.bookings.schemas import BookingCreate, BookingDetails, RescheduleRequest
+from app.bookings.models import Booking, BookingEvent, BookingEventType, BookingStatus
+from app.bookings.schemas import (
+    BookingCreate,
+    BookingDetails,
+    BookingEventOut,
+    RescheduleRequest,
+)
 from app.clinics.models import Clinic
 from app.core.database import violated_constraint
 from app.core.errors import ConflictError, NotFoundError
@@ -27,13 +32,29 @@ def create_booking(db: Session, patient: User, data: BookingCreate) -> Booking:
     # "free" and both save. We try to save and let the unique index decide.
     booking = Booking(slot_id=slot.id, patient_id=patient.id)
     db.add(booking)
-    commit_booking(db)
+    save_with_event(db, booking, BookingEventType.BOOKED, patient)
     return booking
 
 
-def commit_booking(db: Session) -> None:
-    """Commit, and turn a broken database rule into the matching error."""
+def save_with_event(
+    db: Session,
+    booking: Booking,
+    event_type: BookingEventType,
+    user: User,
+    old_slot_id: int | None = None,
+) -> None:
+    """Save a change and its history together: either both are saved or neither is.
+    A broken database rule becomes the matching error."""
     try:
+        db.flush()  # saves the booking first, so a new one gets its id
+        event = BookingEvent(
+            booking_id=booking.id,
+            type=event_type.value,
+            user_id=user.id,
+            slot_id=booking.slot_id,
+            old_slot_id=old_slot_id,
+        )
+        db.add(event)
         db.commit()
     except IntegrityError as exc:
         db.rollback()
@@ -51,10 +72,12 @@ def get_active_booking(
     """Find a booking that the patient may still change, together with its slot."""
     # Only finds the patient's own bookings. The lock makes simultaneous requests for
     # one booking wait for each other, so each one sees the latest status.
+    # key_share makes it a lighter lock that still allows foreign key checks. Without
+    # it, a doctor removing the slot at the same moment causes a deadlock.
     query = (
         select(Booking)
         .where(Booking.id == booking_id, Booking.patient_id == patient.id)
-        .with_for_update()
+        .with_for_update(key_share=True)
     )
     booking = db.scalar(query)
     if booking is None:
@@ -72,7 +95,7 @@ def cancel_booking(db: Session, patient: User, booking_id: int) -> Booking:
     booking, _ = get_active_booking(db, patient, booking_id)
     # This also frees the slot, because the unique index only counts active bookings.
     booking.status = BookingStatus.CANCELLED.value
-    db.commit()
+    save_with_event(db, booking, BookingEventType.CANCELLED, patient)
     return booking
 
 
@@ -97,7 +120,7 @@ def reschedule_booking(
     # One UPDATE moves the booking. If the new slot is taken, the unique index refuses
     # it and nothing changes, so the patient keeps the original booking.
     booking.slot_id = new_slot.id
-    commit_booking(db)
+    save_with_event(db, booking, BookingEventType.MOVED, patient, old_slot.id)
     return booking
 
 
@@ -134,3 +157,32 @@ def find_bookings(db: Session, allowed: ColumnElement[bool]) -> list[BookingDeta
         .order_by(Slot.starts_at, Booking.id)
     )
     return [BookingDetails.model_validate(row) for row in db.execute(query)]
+
+
+def list_booking_events(
+    db: Session, admin: User, booking_id: int
+) -> list[BookingEventOut]:
+    old_slot = aliased(Slot)  # the slots table a second time, for the old slot
+    query = (
+        select(
+            BookingEvent.type,
+            BookingEvent.created_at,
+            User.full_name.label("by"),
+            Slot.starts_at,
+            old_slot.starts_at.label("old_starts_at"),
+        )
+        .join(User, User.id == BookingEvent.user_id)
+        .join(Slot, Slot.id == BookingEvent.slot_id)
+        .join(Doctor, Doctor.id == Slot.doctor_id)
+        .outerjoin(old_slot, old_slot.id == BookingEvent.old_slot_id)
+        .where(
+            BookingEvent.booking_id == booking_id,
+            Doctor.clinic_id == admin.clinic_id,
+        )
+        .order_by(BookingEvent.id)
+    )
+    events = [BookingEventOut.model_validate(row) for row in db.execute(query)]
+    # Every booking has at least one event, so none means it isn't in this clinic.
+    if not events:
+        raise NotFoundError("Booking not found")
+    return events

@@ -169,6 +169,20 @@ def slot_id(client, doctor_headers) -> int:
 
 
 @pytest.fixture
+def later_slot_id(client, doctor_headers) -> int:
+    """Doctor 1's slot from 11:00 to 11:30, an hour after the booked one."""
+    slot = client.post(
+        "/slots",
+        json={
+            "starts_at": "2030-01-06T11:00:00+02:00",
+            "ends_at": "2030-01-06T11:30:00+02:00",
+        },
+        headers=doctor_headers,
+    )
+    return slot.json()["id"]
+
+
+@pytest.fixture
 def booking_id(client, slot_id, patient_headers) -> int:
     """The patient's booking for doctor 1's slot."""
     booking = client.post(

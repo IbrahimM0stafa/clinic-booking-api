@@ -76,7 +76,11 @@ def delete_slot(db: Session, user: User, slot_id: int) -> None:
         db.commit()
     except IntegrityError as exc:
         db.rollback()
-        if violated_constraint(exc) == "bookings_slot_id_fkey":
+        if violated_constraint(exc) in (
+            "bookings_slot_id_fkey",
+            "booking_events_slot_id_fkey",
+            "booking_events_old_slot_id_fkey",  # a booking moved away from it
+        ):
             raise ConflictError("This slot has bookings") from exc
         raise
 

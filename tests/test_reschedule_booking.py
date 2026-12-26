@@ -1,28 +1,12 @@
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
-import pytest
-
 from app.auth.models import User
 from app.bookings.models import Booking
 from app.bookings.schemas import RescheduleRequest
 from app.bookings.service import reschedule_booking
 from app.core.database import SessionLocal
 from app.core.errors import ConflictError
-
-
-@pytest.fixture
-def later_slot_id(client, doctor_headers) -> int:
-    """Doctor 1's slot from 11:00 to 11:30, an hour after the booked one."""
-    slot = client.post(
-        "/slots",
-        json={
-            "starts_at": "2030-01-06T11:00:00+02:00",
-            "ends_at": "2030-01-06T11:30:00+02:00",
-        },
-        headers=doctor_headers,
-    )
-    return slot.json()["id"]
 
 
 def booked_slot(booking_id: int) -> int:
