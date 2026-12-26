@@ -39,7 +39,7 @@ GitHub Actions runs the same checks on every pull request.
 Edit the models, then create a migration, read it, and apply it:
 
 ```bash
-alembic revision --autogenerate --rev-id 0002 -m "describe the change"
+alembic revision --autogenerate --rev-id 0006 -m "describe the change"
 alembic upgrade head
 ```
 
@@ -73,9 +73,9 @@ tests/
 | GET | `/clinics/{id}/doctors` | List a clinic's doctors |
 | POST | `/doctors` | Add a doctor and their login to your clinic, admins only |
 | GET | `/doctors` | List doctors |
-| POST | `/doctors/{id}/slots` | Add a time slot |
 | GET | `/doctors/{id}/slots` | List free slots |
-| DELETE | `/slots/{id}` | Remove a slot (409 if it was ever booked) |
+| POST | `/slots` | Add a slot to your own schedule, doctors only |
+| DELETE | `/slots/{id}` | Remove your own slot, doctors only (409 if it was ever booked) |
 | POST | `/bookings` | Book a slot, patients only (409 if it is taken) |
 
 ## How double-booking is prevented
@@ -90,4 +90,4 @@ An exclusion constraint in PostgreSQL refuses a slot if the same doctor already 
 
 ## Known limits
 
-- There is no login yet.
+- Bookings can't be cancelled or moved yet.

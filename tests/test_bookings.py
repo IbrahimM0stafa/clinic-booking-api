@@ -83,7 +83,7 @@ def test_unknown_slot_returns_404(client, patient_headers):
 
 
 def test_booking_a_slot_removed_at_the_same_moment_is_not_found(
-    client, slot_id, patient_id
+    client, slot_id, patient_id, doctor_headers
 ):
     with SessionLocal() as db:
         # The session remembers this slot, so create_booking still sees it after
@@ -91,16 +91,17 @@ def test_booking_a_slot_removed_at_the_same_moment_is_not_found(
         slot = db.get(Slot, slot_id)
         patient = db.get(User, patient_id)
         assert slot is not None and patient is not None
-        client.delete(f"/slots/{slot_id}")
+        client.delete(f"/slots/{slot_id}", headers=doctor_headers)
 
         with pytest.raises(NotFoundError):
             create_booking(db, patient, BookingCreate(slot_id=slot_id))
 
 
-def test_slot_time_without_timezone_is_rejected(client, slot_id):
+def test_slot_time_without_timezone_is_rejected(client, slot_id, doctor_headers):
     response = client.post(
-        "/doctors/1/slots",
+        "/slots",
         json={"starts_at": "2030-01-06T12:00:00", "ends_at": "2030-01-06T12:30:00"},
+        headers=doctor_headers,
     )
 
     assert response.status_code == 422

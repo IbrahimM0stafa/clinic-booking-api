@@ -62,10 +62,12 @@ def save_user(role: Role, clinic_id: int | None = None, name: str = "user") -> i
         return user.id
 
 
-def save_doctor(name: str) -> int:
-    user_id = save_user(Role.DOCTOR, clinic_id=1, name=name)
+def save_doctor(name: str, clinic_id: int = 1) -> int:
+    user_id = save_user(Role.DOCTOR, clinic_id, name)
     with SessionLocal() as db:
-        doctor = Doctor(clinic_id=1, user_id=user_id, name=name, specialty="Dentist")
+        doctor = Doctor(
+            clinic_id=clinic_id, user_id=user_id, name=name, specialty="Dentist"
+        )
         db.add(doctor)
         db.commit()
         return doctor.id
@@ -74,6 +76,11 @@ def save_doctor(name: str) -> int:
 def headers_for(user_id: int) -> dict[str, str]:
     """The header that proves who the user is."""
     return {"Authorization": f"Bearer {create_access_token(user_id)}"}
+
+
+def doctor_headers_for(doctor_id: int) -> dict[str, str]:
+    with SessionLocal() as db:
+        return headers_for(db.get_one(Doctor, doctor_id).user_id)
 
 
 @pytest.fixture
@@ -112,18 +119,35 @@ def doctor_id(admin_headers) -> int:
 
 
 @pytest.fixture
-def second_doctor_id(doctor_id) -> int:
-    return save_doctor("omar")
+def doctor_headers(doctor_id) -> dict[str, str]:
+    return doctor_headers_for(doctor_id)
 
 
 @pytest.fixture
-def slot_id(client, doctor_id) -> int:
+def second_doctor_headers(doctor_id) -> dict[str, str]:
+    """Doctor 2, who works in the same clinic as doctor 1."""
+    return doctor_headers_for(save_doctor("omar"))
+
+
+@pytest.fixture
+def other_clinic_doctor_headers(doctor_id) -> dict[str, str]:
+    """A doctor who works in another clinic, clinic 2."""
+    with SessionLocal() as db:
+        db.add(Clinic(name="Delta Clinic", timezone="Africa/Cairo"))
+        db.commit()
+    return doctor_headers_for(save_doctor("laila", clinic_id=2))
+
+
+@pytest.fixture
+def slot_id(client, doctor_headers) -> int:
+    """Doctor 1's slot, from 10:00 to 10:30."""
     slot = client.post(
-        f"/doctors/{doctor_id}/slots",
+        "/slots",
         json={
             "starts_at": "2030-01-06T10:00:00+02:00",
             "ends_at": "2030-01-06T10:30:00+02:00",
         },
+        headers=doctor_headers,
     )
     return slot.json()["id"]
 
