@@ -6,6 +6,7 @@ from alembic import context
 
 # Importing a models file registers its table on Base. A table that is missing here
 # is invisible to "alembic revision --autogenerate".
+import app.auth.models
 import app.bookings.models
 import app.doctors.models
 import app.slots.models  # noqa: F401

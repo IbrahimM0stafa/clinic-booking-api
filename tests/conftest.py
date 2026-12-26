@@ -8,6 +8,7 @@ TEST_DATABASE_URL = os.getenv(
 )
 # Must be set before the app is imported, because app.core.config reads it on import.
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+os.environ["JWT_SECRET"] = "for-tests-only-not-a-real-secret-value"
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402

@@ -13,7 +13,7 @@ docker compose up -d
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-cp .env.example .env
+cp .env.example .env             # then set JWT_SECRET, see the comment inside
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
@@ -49,7 +49,8 @@ Code is grouped by feature. Each feature has a router (HTTP), a service (busines
 ```
 app/
   main.py      creates the app
-  core/        config, database, errors
+  core/        config, database, security, errors
+  auth/
   doctors/
   slots/
   bookings/

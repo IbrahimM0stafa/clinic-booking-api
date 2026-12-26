@@ -29,6 +29,7 @@ jobs:
 
     env:
       DATABASE_URL: postgresql+psycopg://clinic:clinic@localhost:5433/clinic_test
+      JWT_SECRET: for-tests-only-not-a-real-secret-value
 
     steps:
       - uses: actions/checkout@v7
