@@ -127,7 +127,6 @@ def test_removing_a_booked_slot_returns_409(
 def test_removing_a_slot_with_a_cancelled_booking_returns_409(
     client, slot_id, patient_id, doctor_headers
 ):
-    # Saved directly, because the API can't cancel a booking yet.
     with SessionLocal() as db:
         db.add(
             Booking(

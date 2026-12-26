@@ -77,6 +77,7 @@ tests/
 | POST | `/slots` | Add a slot to your own schedule, doctors only |
 | DELETE | `/slots/{id}` | Remove your own slot, doctors only (409 if it was ever booked) |
 | POST | `/bookings` | Book a slot, patients only (409 if it is taken) |
+| POST | `/bookings/{id}/cancel` | Cancel your own booking, which frees the slot |
 
 ## How double-booking is prevented
 
@@ -90,4 +91,4 @@ An exclusion constraint in PostgreSQL refuses a slot if the same doctor already 
 
 ## Known limits
 
-- Bookings can't be cancelled or moved yet.
+- Bookings can't be moved yet.

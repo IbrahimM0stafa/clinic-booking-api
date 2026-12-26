@@ -108,6 +108,11 @@ def patient_headers(patient_id) -> dict[str, str]:
 
 
 @pytest.fixture
+def other_patient_headers(client) -> dict[str, str]:
+    return headers_for(save_user(Role.PATIENT, name="other-patient"))
+
+
+@pytest.fixture
 def ten_patient_ids(client) -> list[int]:
     return [save_user(Role.PATIENT, name=f"patient{n}") for n in range(10)]
 
@@ -150,6 +155,15 @@ def slot_id(client, doctor_headers) -> int:
         headers=doctor_headers,
     )
     return slot.json()["id"]
+
+
+@pytest.fixture
+def booking_id(client, slot_id, patient_headers) -> int:
+    """The patient's booking for doctor 1's slot."""
+    booking = client.post(
+        "/bookings", json={"slot_id": slot_id}, headers=patient_headers
+    )
+    return booking.json()["id"]
 
 
 @pytest.fixture

@@ -14,3 +14,8 @@ router = APIRouter()
 @router.post("/bookings", response_model=BookingOut, status_code=201)
 def create_booking(data: BookingCreate, patient: CurrentPatient, db: Db) -> Booking:
     return service.create_booking(db, patient, data)
+
+
+@router.post("/bookings/{booking_id}/cancel", response_model=BookingOut)
+def cancel_booking(booking_id: int, patient: CurrentPatient, db: Db) -> Booking:
+    return service.cancel_booking(db, patient, booking_id)
