@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter
 
+from app.auth.dependencies import CurrentDoctor
 from app.core.database import Db
 from app.slots import service
 from app.slots.models import Slot
@@ -10,9 +11,9 @@ from app.slots.schemas import SlotCreate, SlotOut
 router = APIRouter()
 
 
-@router.post("/doctors/{doctor_id}/slots", response_model=SlotOut, status_code=201)
-def create_slot(doctor_id: int, data: SlotCreate, db: Db) -> Slot:
-    return service.create_slot(db, doctor_id, data)
+@router.post("/slots", response_model=SlotOut, status_code=201)
+def create_slot(data: SlotCreate, user: CurrentDoctor, db: Db) -> Slot:
+    return service.create_slot(db, user, data)
 
 
 @router.get("/doctors/{doctor_id}/slots", response_model=list[SlotOut])
@@ -21,5 +22,5 @@ def list_free_slots(doctor_id: int, db: Db) -> list[Slot]:
 
 
 @router.delete("/slots/{slot_id}", status_code=204)
-def delete_slot(slot_id: int, db: Db) -> None:
-    service.delete_slot(db, slot_id)
+def delete_slot(slot_id: int, user: CurrentDoctor, db: Db) -> None:
+    service.delete_slot(db, user, slot_id)

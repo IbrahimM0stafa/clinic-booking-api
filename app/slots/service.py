@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.auth.models import User
 from app.bookings.models import Booking, BookingStatus
 from app.core.database import violated_constraint
 from app.core.errors import ConflictError, NotFoundError
@@ -14,15 +15,17 @@ from app.slots.models import Slot
 from app.slots.schemas import SlotCreate
 
 
-def create_slot(db: Session, doctor_id: int, data: SlotCreate) -> Slot:
+def create_slot(db: Session, user: User, data: SlotCreate) -> Slot:
     # Lock the doctor's row until commit, so slots for one doctor are added one at a
     # time. The database constraint already blocks overlaps, but without this lock
     # simultaneous requests can deadlock and fail with a 500 instead of a 409.
-    if db.get(Doctor, doctor_id, with_for_update=True) is None:
+    query = select(Doctor).where(Doctor.user_id == user.id).with_for_update()
+    doctor = db.scalar(query)
+    if doctor is None:
         raise NotFoundError("Doctor not found")
     if data.starts_at <= datetime.now(UTC):
         raise ConflictError("Slot must be in the future")
-    slot = Slot(doctor_id=doctor_id, **data.model_dump())
+    slot = Slot(doctor_id=doctor.id, **data.model_dump())
     db.add(slot)
     try:
         db.commit()
@@ -54,8 +57,15 @@ def list_free_slots(db: Session, doctor_id: int) -> list[Slot]:
     return list(db.scalars(query))
 
 
-def delete_slot(db: Session, slot_id: int) -> None:
-    slot = db.get(Slot, slot_id)
+def delete_slot(db: Session, user: User, slot_id: int) -> None:
+    # Only finds the doctor's own slots. Anyone else's looks like it doesn't exist,
+    # so the answer never reveals which slot ids are in use.
+    query = (
+        select(Slot)
+        .join(Doctor, Doctor.id == Slot.doctor_id)
+        .where(Slot.id == slot_id, Doctor.user_id == user.id)
+    )
+    slot = db.scalar(query)
     if slot is None:
         raise NotFoundError("Slot not found")
 

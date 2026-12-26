@@ -13,8 +13,9 @@ docker compose up -d
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-cp .env.example .env
+cp .env.example .env             # then set JWT_SECRET, see the comment inside
 alembic upgrade head
+python -m app.auth.create_owner    # creates the first platform owner
 uvicorn app.main:app --reload
 ```
 
@@ -38,7 +39,7 @@ GitHub Actions runs the same checks on every pull request.
 Edit the models, then create a migration, read it, and apply it:
 
 ```bash
-alembic revision --autogenerate --rev-id 0002 -m "describe the change"
+alembic revision --autogenerate --rev-id 0006 -m "describe the change"
 alembic upgrade head
 ```
 
@@ -49,7 +50,9 @@ Code is grouped by feature. Each feature has a router (HTTP), a service (busines
 ```
 app/
   main.py      creates the app
-  core/        config, database, errors
+  core/        config, database, security, errors
+  auth/
+  clinics/
   doctors/
   slots/
   bookings/
@@ -61,12 +64,19 @@ tests/
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/doctors` | Add a doctor |
+| POST | `/auth/register` | Create a patient account (409 if the email is taken) |
+| POST | `/auth/login` | Get an access token |
+| GET | `/auth/me` | See the logged-in user |
+| POST | `/auth/change-password` | Change your own password |
+| POST | `/clinics` | Create a clinic and its first admin, platform owner only |
+| GET | `/clinics` | List clinics |
+| GET | `/clinics/{id}/doctors` | List a clinic's doctors |
+| POST | `/doctors` | Add a doctor and their login to your clinic, admins only |
 | GET | `/doctors` | List doctors |
-| POST | `/doctors/{id}/slots` | Add a time slot |
 | GET | `/doctors/{id}/slots` | List free slots |
-| DELETE | `/slots/{id}` | Remove a slot (409 if it was ever booked) |
-| POST | `/bookings` | Book a slot (409 if it is taken) |
+| POST | `/slots` | Add a slot to your own schedule, doctors only |
+| DELETE | `/slots/{id}` | Remove your own slot, doctors only (409 if it was ever booked) |
+| POST | `/bookings` | Book a slot, patients only (409 if it is taken) |
 
 ## How double-booking is prevented
 
@@ -80,4 +90,4 @@ An exclusion constraint in PostgreSQL refuses a slot if the same doctor already 
 
 ## Known limits
 
-- There is no login yet.
+- Bookings can't be cancelled or moved yet.

@@ -2,13 +2,18 @@
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.auth.schemas import RegisterRequest
+
 
 class DoctorCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
     specialty: str = Field(min_length=1, max_length=100)
+    account: RegisterRequest  # the doctor's login
 
 
-class DoctorOut(DoctorCreate):
+class DoctorOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)  # allows building from a table row
 
     id: int
+    clinic_id: int
+    name: str
+    specialty: str
