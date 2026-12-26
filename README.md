@@ -65,6 +65,7 @@ tests/
 | GET | `/doctors` | List doctors |
 | POST | `/doctors/{id}/slots` | Add a time slot |
 | GET | `/doctors/{id}/slots` | List free slots |
+| DELETE | `/slots/{id}` | Remove a slot (409 if it was ever booked) |
 | POST | `/bookings` | Book a slot (409 if it is taken) |
 
 ## How double-booking is prevented

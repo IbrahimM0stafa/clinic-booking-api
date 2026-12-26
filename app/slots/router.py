@@ -18,3 +18,8 @@ def create_slot(doctor_id: int, data: SlotCreate, db: Db) -> Slot:
 @router.get("/doctors/{doctor_id}/slots", response_model=list[SlotOut])
 def list_free_slots(doctor_id: int, db: Db) -> list[Slot]:
     return service.list_free_slots(db, doctor_id)
+
+
+@router.delete("/slots/{slot_id}", status_code=204)
+def delete_slot(slot_id: int, db: Db) -> None:
+    service.delete_slot(db, slot_id)

@@ -4,11 +4,14 @@ from threading import Barrier
 
 from sqlalchemy import func, select
 
+from app.bookings.models import Booking, BookingStatus
 from app.core.database import SessionLocal
 from app.core.errors import ConflictError
 from app.slots.models import Slot
 from app.slots.schemas import SlotCreate
 from app.slots.service import create_slot
+
+PATIENT = {"patient_name": "Ali", "patient_phone": "+201000000000"}
 
 
 def test_creating_a_past_slot_returns_409(client):
@@ -100,3 +103,39 @@ def test_ten_overlapping_slots_at_once_give_one_slot(client):
     assert results.count("refused") == attempts - 1
     with SessionLocal() as db:
         assert db.scalar(select(func.count()).select_from(Slot)) == 1
+
+
+def test_removing_a_free_slot(client, slot_id):
+    response = client.delete(f"/slots/{slot_id}")
+
+    assert response.status_code == 204
+    assert client.get("/doctors/1/slots").json() == []
+
+
+def test_removing_a_booked_slot_returns_409(client, slot_id):
+    client.post("/bookings", json={"slot_id": slot_id, **PATIENT})
+
+    response = client.delete(f"/slots/{slot_id}")
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "This slot has bookings"
+
+
+def test_removing_a_slot_with_a_cancelled_booking_returns_409(client, slot_id):
+    # Saved directly, because the API can't cancel a booking yet.
+    with SessionLocal() as db:
+        db.add(
+            Booking(slot_id=slot_id, status=BookingStatus.CANCELLED.value, **PATIENT)
+        )
+        db.commit()
+
+    response = client.delete(f"/slots/{slot_id}")
+
+    assert response.status_code == 409
+
+
+def test_removing_an_unknown_slot_returns_404(client):
+    response = client.delete("/slots/999")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Slot not found"

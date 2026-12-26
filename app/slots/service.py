@@ -49,3 +49,18 @@ def list_free_slots(db: Session, doctor_id: int) -> list[Slot]:
         .order_by(Slot.starts_at)
     )
     return list(db.scalars(query))
+
+
+def delete_slot(db: Session, slot_id: int) -> None:
+    slot = db.get(Slot, slot_id)
+    if slot is None:
+        raise NotFoundError("Slot not found")
+
+    # We do not check for bookings first, because one could arrive in between. The
+    # foreign key from bookings refuses the delete, even for cancelled bookings.
+    db.delete(slot)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise ConflictError("This slot has bookings") from exc
