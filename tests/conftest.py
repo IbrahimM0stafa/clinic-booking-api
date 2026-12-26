@@ -1,6 +1,7 @@
 """Shared test setup. Tests use a separate database, so your real data is safe."""
 
 import os
+from datetime import UTC, datetime, timedelta
 
 TEST_DATABASE_URL = os.getenv(
     "TEST_DATABASE_URL", "postgresql+psycopg://clinic:clinic@localhost:5433/clinic_test"
@@ -14,8 +15,9 @@ from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
-from app.core.database import Base, engine  # noqa: E402
+from app.core.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
+from app.slots.models import Slot  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -50,3 +52,19 @@ def slot_id(client) -> int:
         },
     )
     return slot.json()["id"]
+
+
+@pytest.fixture
+def past_slot_id(client) -> int:
+    """A slot that started an hour ago. Saved directly, because the API refuses it."""
+    doctor = client.post("/doctors", json={"name": "Dr. Mona", "specialty": "Dentist"})
+    starts_at = datetime.now(UTC) - timedelta(hours=1)
+    with SessionLocal() as db:
+        slot = Slot(
+            doctor_id=doctor.json()["id"],
+            starts_at=starts_at,
+            ends_at=starts_at + timedelta(minutes=30),
+        )
+        db.add(slot)
+        db.commit()
+        return slot.id

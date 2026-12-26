@@ -35,6 +35,13 @@ def test_booking_a_taken_slot_returns_409(client, slot_id):
     assert response.status_code == 409
 
 
+def test_booking_a_past_slot_returns_409(client, past_slot_id):
+    response = client.post("/bookings", json={"slot_id": past_slot_id, **PATIENT})
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "This slot is in the past"
+
+
 def test_unknown_slot_returns_404(client):
     response = client.post("/bookings", json={"slot_id": 999, **PATIENT})
 

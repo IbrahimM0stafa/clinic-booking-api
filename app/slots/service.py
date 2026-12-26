@@ -1,5 +1,7 @@
 """Slot business rules. Spring equivalent: a @Service class."""
 
+from datetime import UTC, datetime
+
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -14,6 +16,8 @@ from app.slots.schemas import SlotCreate
 def create_slot(db: Session, doctor_id: int, data: SlotCreate) -> Slot:
     if db.get(Doctor, doctor_id) is None:
         raise NotFoundError("Doctor not found")
+    if data.starts_at <= datetime.now(UTC):
+        raise ConflictError("Slot must be in the future")
     slot = Slot(doctor_id=doctor_id, **data.model_dump())
     db.add(slot)
     try:
@@ -34,7 +38,11 @@ def list_free_slots(db: Session, doctor_id: int) -> list[Slot]:
     )
     query = (
         select(Slot)
-        .where(Slot.doctor_id == doctor_id, ~is_booked)
+        .where(
+            Slot.doctor_id == doctor_id,
+            Slot.starts_at > datetime.now(UTC),
+            ~is_booked,
+        )
         .order_by(Slot.starts_at)
     )
     return list(db.scalars(query))
