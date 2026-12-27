@@ -4,6 +4,18 @@ A backend for booking doctor appointments. Two patients can never book the same 
 
 Built with FastAPI, SQLAlchemy and PostgreSQL.
 
+**Try it live:** https://clinic-booking-api-hnix.onrender.com/docs
+
+It runs on a free server that sleeps when nobody uses it, so the first request can take about a minute. Anyone can register as a patient, but please use made-up details.
+
+## What it does
+
+- Several clinics share one app. Staff see only their own clinic's data.
+- Four roles: platform owner, clinic admin, doctor and patient.
+- Patients book, move and cancel appointments. Every change is recorded.
+- Two people can never book the same slot, and a doctor's slots can never overlap.
+- Patients get a reminder email about 24 hours before the appointment.
+
 ## Run it
 
 You need Python 3.11 or newer, and Docker.
@@ -58,6 +70,16 @@ Stop your own `uvicorn` first, because both use port 8000.
 
 A free Render service sleeps when nobody uses it, so the first request can take about a minute.
 
+## Play the full story
+
+This script creates a clinic, a doctor, a slot and a booking, then shows a second patient being refused. It asks for the platform owner's login:
+
+```bash
+python scripts/demo.py
+```
+
+Add an address to use a deployed API instead of the one on your computer. The data it creates stays in the database.
+
 ## Run the checks
 
 ```bash
@@ -93,6 +115,7 @@ app/
   bookings/
   reminders/   reminder emails and the worker that sends them
 migrations/    database changes, in order
+scripts/       the demo
 tests/
 ```
 
