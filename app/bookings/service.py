@@ -21,14 +21,17 @@ from app.core.database import violated_constraint
 from app.core.errors import ConflictError, NotFoundError
 from app.core.pages import Page
 from app.doctors.models import Doctor
+from app.reminders.service import plan_reminder, remove_reminder
 from app.slots.models import Slot
 from app.slots.service import date_filters
+
+SLOT_NOT_FOUND = "Slot not found"
 
 
 def create_booking(db: Session, patient: User, data: BookingCreate) -> Booking:
     slot = db.get(Slot, data.slot_id)
     if slot is None:
-        raise NotFoundError("Slot not found")
+        raise NotFoundError(SLOT_NOT_FOUND)
     if slot.starts_at <= datetime.now(UTC):
         raise ConflictError("This slot is in the past")
 
@@ -47,7 +50,7 @@ def save_with_event(
     user: User,
     old_slot_id: int | None = None,
 ) -> None:
-    """Save a change and its history together: either both are saved or neither is.
+    """Save a change, its history and its reminder together: all of them or none.
     A broken database rule becomes the matching error."""
     try:
         db.flush()  # saves the booking first, so a new one gets its id
@@ -59,6 +62,11 @@ def save_with_event(
             old_slot_id=old_slot_id,
         )
         db.add(event)
+        if booking.status == BookingStatus.CANCELLED.value:
+            remove_reminder(db, booking.id)
+        else:
+            slot = db.get_one(Slot, booking.slot_id)
+            plan_reminder(db, booking.id, slot.starts_at)
         db.commit()
     except IntegrityError as exc:
         db.rollback()
@@ -66,7 +74,7 @@ def save_with_event(
             case "uq_active_booking_per_slot":
                 raise ConflictError("This slot is already booked") from exc
             case "bookings_slot_id_fkey":  # the doctor removed the slot just now
-                raise NotFoundError("Slot not found") from exc
+                raise NotFoundError(SLOT_NOT_FOUND) from exc
         raise  # any other broken rule is a bug, so don't hide it
 
 
@@ -109,7 +117,7 @@ def reschedule_booking(
     booking, old_slot = get_active_booking(db, patient, booking_id)
     new_slot = db.get(Slot, data.slot_id)
     if new_slot is None:
-        raise NotFoundError("Slot not found")
+        raise NotFoundError(SLOT_NOT_FOUND)
     if new_slot.id == old_slot.id:
         raise ConflictError("Your booking is already in this slot")
     if new_slot.doctor_id != old_slot.doctor_id:

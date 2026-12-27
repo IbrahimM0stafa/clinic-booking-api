@@ -18,5 +18,10 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(min_length=32)
     access_token_minutes: int = 30
 
+    # The defaults send to Mailpit, which runs in Docker Compose.
+    smtp_host: str = "localhost"
+    smtp_port: int = 1025
+    email_from: str = "clinic@example.com"
+
 
 settings = Settings()
