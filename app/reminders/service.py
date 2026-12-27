@@ -34,8 +34,9 @@ def remove_reminder(db: Session, booking_id: int) -> None:
     db.execute(delete(Notification).where(Notification.booking_id == booking_id))
 
 
-def send_due_reminders() -> None:
-    """Send every reminder whose time has come. One failure doesn't stop the rest."""
+def send_due_reminders() -> int:
+    """Send every reminder whose time has come. One failure doesn't stop the rest.
+    Returns how many failed."""
     now = datetime.now(UTC)
     query = (
         select(Notification.id)
@@ -51,13 +52,17 @@ def send_due_reminders() -> None:
     with SessionLocal() as db:
         due_ids = list(db.scalars(query))
 
+    failed = 0
     for notification_id in due_ids:
         try:
             with SessionLocal() as db:
                 send_reminder(db, notification_id)
-        except Exception:
-            # It stays unsent, so the next round tries it again.
-            logger.exception("Reminder %s failed", notification_id)
+        except Exception as exc:
+            # It stays unsent, so the next round tries it again. We log only the type of
+            # error, because the full message can contain the patient's email.
+            failed += 1
+            logger.error("Reminder %s failed: %s", notification_id, type(exc).__name__)
+    return failed
 
 
 def send_reminder(db: Session, notification_id: int) -> None:

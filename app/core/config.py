@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     smtp_host: str = "localhost"
     smtp_port: int = 1025
     email_from: str = "clinic@example.com"
+    # Real providers need a login. Mailpit doesn't, so this is empty by default.
+    smtp_user: str = ""
+    smtp_password: str = ""
 
 
 settings = Settings()
