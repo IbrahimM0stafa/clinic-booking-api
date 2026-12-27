@@ -96,7 +96,7 @@ GitHub Actions runs the same checks on every pull request.
 Edit the models, then create a migration, read it, and apply it:
 
 ```bash
-alembic revision --autogenerate --rev-id 0009 -m "describe the change"
+alembic revision --autogenerate --rev-id 0010 -m "describe the change"
 alembic upgrade head
 ```
 
@@ -126,7 +126,7 @@ tests/
 | POST | `/auth/register` | Create a patient account (409 if the email is taken) |
 | POST | `/auth/login` | Get an access token (429 after 5 wrong passwords, for 15 minutes) |
 | GET | `/auth/me` | See the logged-in user |
-| POST | `/auth/change-password` | Change your own password |
+| POST | `/auth/change-password` | Change your own password, which logs you out everywhere |
 | POST | `/clinics` | Create a clinic and its first admin, platform owner only |
 | GET | `/clinics` | List clinics |
 | GET | `/clinics/{id}/doctors` | List a clinic's doctors |
@@ -174,3 +174,9 @@ After 5 failed logins for the same email, the API refuses more for 15 minutes, e
 Each attempt is saved before its password is checked. That way, many guesses sent at the same moment can't all get through.
 
 The limit is per email, not per IP address. Someone could therefore block another person's login for a short time, or try one common password on many emails.
+
+## How old logins are cancelled
+
+A login token is valid for 30 minutes, and the server doesn't store it. To cancel tokens early, each user has a version number, and every token carries a copy of it. Changing the password raises the number, so all older tokens stop working at once.
+
+This costs no extra query, because the API already loads the user on every request.

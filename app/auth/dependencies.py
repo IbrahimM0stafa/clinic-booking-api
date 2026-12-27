@@ -17,9 +17,10 @@ bearer_token = OAuth2PasswordBearer(tokenUrl="auth/login")
 
 
 def get_current_user(token: Annotated[str, Depends(bearer_token)], db: Db) -> User:
-    user_id = read_access_token(token)
-    user = db.get(User, user_id) if user_id is not None else None
-    if user is None:
+    data = read_access_token(token)
+    user = db.get(User, data.user_id) if data is not None else None
+    # A password change raises the user's version, which cancels all older tokens.
+    if data is None or user is None or data.token_version != user.token_version:
         raise UnauthorizedError("Please log in again")
     return user
 

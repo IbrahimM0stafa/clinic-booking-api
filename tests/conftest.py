@@ -75,7 +75,7 @@ def save_doctor(name: str, clinic_id: int = 1) -> int:
 
 def headers_for(user_id: int) -> dict[str, str]:
     """The header that proves who the user is."""
-    return {"Authorization": f"Bearer {create_access_token(user_id)}"}
+    return {"Authorization": f"Bearer {create_access_token(user_id, token_version=1)}"}
 
 
 def doctor_headers_for(doctor_id: int) -> dict[str, str]:

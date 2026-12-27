@@ -64,9 +64,12 @@ def log_in(db: Session, email: str, password: str) -> str:
     password_is_correct = verify_password(password, password_hash)
     if user is None or not password_is_correct:
         raise UnauthorizedError("Wrong email or password")
+    # Make the token before the commit. After a commit, SQLAlchemy reloads the user. If
+    # the password was changed just now, the old one would then get a working token.
+    token = create_access_token(user.id, user.token_version)
     delete_login_attempts(db, LoginAttempt.email == email)  # start again from zero
     db.commit()
-    return create_access_token(user.id)
+    return token
 
 
 def count_login_attempt(db: Session, email: str) -> None:
@@ -112,4 +115,7 @@ def change_password(
     if not verify_password(current_password, user.password_hash):
         raise ForbiddenError("The current password is wrong")
     user.password_hash = hash_password(new_password)
+    # Cancels every login, including this one. The database does the adding, so two
+    # changes at once can't both end up with the same number.
+    user.token_version = User.token_version + 1
     db.commit()
