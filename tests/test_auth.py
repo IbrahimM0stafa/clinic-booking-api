@@ -1,5 +1,6 @@
 from sqlalchemy import select
 
+from app.auth import service
 from app.auth.models import User
 from app.core.database import SessionLocal
 from app.core.security import create_access_token, verify_password
@@ -104,7 +105,7 @@ def test_me_with_an_invalid_token_returns_401(client):
 
 
 def test_token_of_a_deleted_user_returns_401(client):
-    headers = {"Authorization": f"Bearer {create_access_token(999)}"}
+    headers = {"Authorization": f"Bearer {create_access_token(999, token_version=1)}"}
 
     assert client.get("/auth/me", headers=headers).status_code == 401
 
@@ -136,3 +137,69 @@ def test_changing_the_password_needs_the_current_one(client):
 
     assert response.status_code == 403
     assert log_in(client).status_code == 200
+
+
+def bearer(login) -> dict[str, str]:
+    return {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+
+def change_password(client, headers, new_password: str = "new-password"):
+    return client.post(
+        "/auth/change-password",
+        json={"current_password": ALI["password"], "new_password": new_password},
+        headers=headers,
+    )
+
+
+def test_changing_the_password_cancels_every_old_login(client):
+    client.post("/auth/register", json=ALI)
+    laptop = bearer(log_in(client))
+    phone = bearer(log_in(client))
+
+    assert change_password(client, laptop).status_code == 204
+
+    assert client.get("/auth/me", headers=laptop).status_code == 401
+    assert client.get("/auth/me", headers=phone).status_code == 401
+    new_login = bearer(log_in(client, password="new-password"))
+    assert client.get("/auth/me", headers=new_login).status_code == 200
+
+
+def test_failed_password_change_keeps_the_login(client):
+    client.post("/auth/register", json=ALI)
+    headers = bearer(log_in(client))
+
+    client.post(
+        "/auth/change-password",
+        json={"current_password": "wrong-password", "new_password": "new-password"},
+        headers=headers,
+    )
+
+    assert client.get("/auth/me", headers=headers).status_code == 200
+
+
+def test_changing_the_password_keeps_other_users_logged_in(client):
+    client.post("/auth/register", json=ALI)
+    client.post("/auth/register", json={**ALI, "email": "sara@example.com"})
+    sara = bearer(log_in(client, email="sara@example.com"))
+
+    change_password(client, bearer(log_in(client)))
+
+    assert client.get("/auth/me", headers=sara).status_code == 200
+
+
+def test_login_during_a_password_change_does_not_survive_it(client, monkeypatch):
+    client.post("/auth/register", json=ALI)
+    owner = bearer(log_in(client))
+    check_password = service.verify_password
+
+    def check_then_change(password: str, password_hash: str) -> bool:
+        is_correct = check_password(password, password_hash)
+        # The old password was just accepted. Now the real owner changes it.
+        monkeypatch.setattr(service, "verify_password", check_password)
+        assert change_password(client, owner).status_code == 204
+        return is_correct
+
+    monkeypatch.setattr(service, "verify_password", check_then_change)
+    intruder = bearer(log_in(client))
+
+    assert client.get("/auth/me", headers=intruder).status_code == 401

@@ -11,6 +11,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -43,6 +44,8 @@ class User(Base):
     phone: Mapped[str] = mapped_column(String(20))
     role: Mapped[str] = mapped_column(String(20))
     clinic_id: Mapped[int | None] = mapped_column(ForeignKey(Clinic.id))
+    # Every token carries this number. Raising it cancels all the user's tokens.
+    token_version: Mapped[int] = mapped_column(server_default=text("1"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
