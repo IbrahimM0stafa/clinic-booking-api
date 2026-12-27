@@ -96,7 +96,7 @@ GitHub Actions runs the same checks on every pull request.
 Edit the models, then create a migration, read it, and apply it:
 
 ```bash
-alembic revision --autogenerate --rev-id 0008 -m "describe the change"
+alembic revision --autogenerate --rev-id 0009 -m "describe the change"
 alembic upgrade head
 ```
 
@@ -124,7 +124,7 @@ tests/
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/auth/register` | Create a patient account (409 if the email is taken) |
-| POST | `/auth/login` | Get an access token |
+| POST | `/auth/login` | Get an access token (429 after 5 wrong passwords, for 15 minutes) |
 | GET | `/auth/me` | See the logged-in user |
 | POST | `/auth/change-password` | Change your own password |
 | POST | `/clinics` | Create a clinic and its first admin, platform owner only |
@@ -166,3 +166,11 @@ Rescheduling changes the slot on the existing booking in one update, instead of 
 Booking, moving or cancelling also updates the reminder, in the same transaction. The worker looks for due reminders every minute, or every hour when deployed, and marks each one as sent. Several workers can run at once, because each reminder is locked while it is being sent.
 
 If the worker crashes right after sending an email and before saving that, the email is sent again. A rare duplicate is better than a missed reminder. Bookings made less than 24 hours ahead get no reminder.
+
+## How password guessing is limited
+
+After 5 failed logins for the same email, the API refuses more for 15 minutes, even with the right password. Unknown emails are limited in the same way, so the answer doesn't reveal who has an account. The count is in PostgreSQL, so it survives a restart.
+
+Each attempt is saved before its password is checked. That way, many guesses sent at the same moment can't all get through.
+
+The limit is per email, not per IP address. Someone could therefore block another person's login for a short time, or try one common password on many emails.
