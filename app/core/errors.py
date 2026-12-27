@@ -40,3 +40,10 @@ def handle_unauthorized(request: Request, exc: Exception) -> JSONResponse:
 
 def handle_forbidden(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=403, content={"detail": str(exc)})
+
+
+def handle_invalid_value(request: Request, exc: Exception) -> JSONResponse:
+    """For values that look fine but don't fit in the database, such as a huge id."""
+    return JSONResponse(
+        status_code=422, content={"detail": "The request contains an invalid value"}
+    )

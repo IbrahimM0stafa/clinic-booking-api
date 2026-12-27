@@ -2,17 +2,18 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import and_, select
+from sqlalchemy import ColumnElement, Date, and_, cast, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
 from app.bookings.models import Booking, BookingStatus
+from app.clinics.models import Clinic
 from app.core.database import violated_constraint
 from app.core.errors import ConflictError, NotFoundError
 from app.doctors.models import Doctor
 from app.slots.models import Slot
-from app.slots.schemas import ScheduleItem, SlotCreate
+from app.slots.schemas import DateRange, ScheduleItem, SlotCreate
 
 
 def create_slot(db: Session, user: User, data: SlotCreate) -> Slot:
@@ -37,7 +38,20 @@ def create_slot(db: Session, user: User, data: SlotCreate) -> Slot:
     return slot
 
 
-def list_free_slots(db: Session, doctor_id: int) -> list[Slot]:
+def date_filters(dates: DateRange) -> list[ColumnElement[bool]]:
+    """Conditions for a query that joins the slot's clinic."""
+    # The day of a slot depends on where the clinic is: 01:00 in Cairo is still the
+    # day before in UTC. PostgreSQL converts it to the clinic's own timezone.
+    slot_day = cast(func.timezone(Clinic.timezone, Slot.starts_at), Date)
+    filters = []
+    if dates.from_date is not None:
+        filters.append(slot_day >= dates.from_date)
+    if dates.to_date is not None:
+        filters.append(slot_day <= dates.to_date)
+    return filters
+
+
+def list_free_slots(db: Session, doctor_id: int, dates: DateRange) -> list[Slot]:
     if db.get(Doctor, doctor_id) is None:
         raise NotFoundError("Doctor not found")
     is_booked = (
@@ -47,10 +61,13 @@ def list_free_slots(db: Session, doctor_id: int) -> list[Slot]:
     )
     query = (
         select(Slot)
+        .join(Doctor, Doctor.id == Slot.doctor_id)
+        .join(Clinic, Clinic.id == Doctor.clinic_id)
         .where(
             Slot.doctor_id == doctor_id,
             Slot.starts_at > datetime.now(UTC),
             ~is_booked,
+            *date_filters(dates),
         )
         .order_by(Slot.starts_at)
     )
@@ -85,8 +102,8 @@ def delete_slot(db: Session, user: User, slot_id: int) -> None:
         raise
 
 
-def list_schedule(db: Session, user: User) -> list[ScheduleItem]:
-    """All of the doctor's slots in order of time, with the patient if booked."""
+def list_schedule(db: Session, user: User, dates: DateRange) -> list[ScheduleItem]:
+    """The doctor's slots in order of time, with the patient if booked."""
     # An outer join keeps free slots. "Booked" must be part of the join, not of the
     # where: otherwise slots with only cancelled bookings would disappear.
     is_active_booking = and_(
@@ -102,9 +119,10 @@ def list_schedule(db: Session, user: User) -> list[ScheduleItem]:
             User.phone.label("patient_phone"),
         )
         .join(Doctor, Doctor.id == Slot.doctor_id)
+        .join(Clinic, Clinic.id == Doctor.clinic_id)
         .outerjoin(Booking, is_active_booking)
         .outerjoin(User, User.id == Booking.patient_id)
-        .where(Doctor.user_id == user.id)
+        .where(Doctor.user_id == user.id, *date_filters(dates))
         .order_by(Slot.starts_at)
     )
     return [ScheduleItem.model_validate(row) for row in db.execute(query)]

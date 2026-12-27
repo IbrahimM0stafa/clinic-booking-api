@@ -72,17 +72,19 @@ tests/
 | GET | `/clinics` | List clinics |
 | GET | `/clinics/{id}/doctors` | List a clinic's doctors |
 | POST | `/doctors` | Add a doctor and their login to your clinic, admins only |
-| GET | `/doctors` | List doctors |
-| GET | `/doctors/{id}/slots` | List free slots |
+| GET | `/doctors` | List doctors. Filter: `specialty` |
+| GET | `/doctors/{id}/slots` | List free slots. Filters: `from_date`, `to_date` |
 | POST | `/slots` | Add a slot to your own schedule, doctors only |
 | DELETE | `/slots/{id}` | Remove your own slot, doctors only (409 if it was ever booked) |
 | POST | `/bookings` | Book a slot, patients only (409 if it is taken) |
-| GET | `/bookings/mine` | See your own bookings, patients only |
-| GET | `/bookings` | See your clinic's bookings, admins only |
+| GET | `/bookings/mine` | See your own bookings, patients only. Filter: `status` |
+| GET | `/bookings` | See your clinic's bookings, admins only. Filters: `doctor_id`, `status`, `from_date`, `to_date` |
 | GET | `/bookings/{id}/history` | See who booked, moved or cancelled, admins only |
-| GET | `/schedule` | See your own slots and who booked them, doctors only |
+| GET | `/schedule` | See your own slots and who booked them, doctors only. Filters: `from_date`, `to_date` |
 | POST | `/bookings/{id}/reschedule` | Move your own booking to another slot with the same doctor |
 | POST | `/bookings/{id}/cancel` | Cancel your own booking, which frees the slot |
+
+Dates look like `2030-01-06`, include both days, and use the clinic's timezone.
 
 ## How double-booking is prevented
 

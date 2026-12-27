@@ -12,6 +12,7 @@ from app.bookings.schemas import (
     BookingCreate,
     BookingDetails,
     BookingEventOut,
+    BookingFilters,
     RescheduleRequest,
 )
 from app.clinics.models import Clinic
@@ -19,6 +20,7 @@ from app.core.database import violated_constraint
 from app.core.errors import ConflictError, NotFoundError
 from app.doctors.models import Doctor
 from app.slots.models import Slot
+from app.slots.service import date_filters
 
 
 def create_booking(db: Session, patient: User, data: BookingCreate) -> Booking:
@@ -124,16 +126,31 @@ def reschedule_booking(
     return booking
 
 
-def list_patient_bookings(db: Session, patient: User) -> list[BookingDetails]:
-    return find_bookings(db, Booking.patient_id == patient.id)
+def list_patient_bookings(
+    db: Session, patient: User, status: BookingStatus | None
+) -> list[BookingDetails]:
+    filters = [Booking.patient_id == patient.id]
+    if status is not None:
+        filters.append(Booking.status == status.value)
+    return find_bookings(db, filters)
 
 
-def list_clinic_bookings(db: Session, admin: User) -> list[BookingDetails]:
-    # A booking has no clinic of its own. We find it through the doctor.
-    return find_bookings(db, Doctor.clinic_id == admin.clinic_id)
+def list_clinic_bookings(
+    db: Session, admin: User, wanted: BookingFilters
+) -> list[BookingDetails]:
+    # A booking has no clinic of its own. We find it through the doctor. This comes
+    # first and always applies, so the other filters can only narrow the list.
+    filters = [Doctor.clinic_id == admin.clinic_id, *date_filters(wanted)]
+    if wanted.doctor_id is not None:
+        filters.append(Doctor.id == wanted.doctor_id)
+    if wanted.status is not None:
+        filters.append(Booking.status == wanted.status.value)
+    return find_bookings(db, filters)
 
 
-def find_bookings(db: Session, allowed: ColumnElement[bool]) -> list[BookingDetails]:
+def find_bookings(
+    db: Session, filters: list[ColumnElement[bool]]
+) -> list[BookingDetails]:
     """List bookings in order of time. Each caller must say which ones are allowed."""
     # One query joins everything, instead of one more query per booking (N+1).
     query = (
@@ -153,7 +170,7 @@ def find_bookings(db: Session, allowed: ColumnElement[bool]) -> list[BookingDeta
         .join(Doctor, Doctor.id == Slot.doctor_id)
         .join(Clinic, Clinic.id == Doctor.clinic_id)
         .join(User, User.id == Booking.patient_id)
-        .where(allowed)
+        .where(*filters)
         .order_by(Slot.starts_at, Booking.id)
     )
     return [BookingDetails.model_validate(row) for row in db.execute(query)]

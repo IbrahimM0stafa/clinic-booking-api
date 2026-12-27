@@ -1,6 +1,6 @@
 """Doctor business rules. Spring equivalent: a @Service class."""
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.auth.models import Role, User
@@ -24,5 +24,8 @@ def create_doctor(db: Session, admin: User, data: DoctorCreate) -> Doctor:
     return doctor
 
 
-def list_doctors(db: Session) -> list[Doctor]:
-    return list(db.scalars(select(Doctor).order_by(Doctor.id)))
+def list_doctors(db: Session, specialty: str | None) -> list[Doctor]:
+    query = select(Doctor).order_by(Doctor.id)
+    if specialty is not None:
+        query = query.where(func.lower(Doctor.specialty) == specialty.lower())
+    return list(db.scalars(query))

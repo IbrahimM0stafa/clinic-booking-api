@@ -1,6 +1,6 @@
 """Slot request and response shapes. Spring equivalent: DTOs with @Valid rules."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, model_validator
@@ -16,6 +16,13 @@ class SlotCreate(BaseModel):
         if self.ends_at <= self.starts_at:
             raise ValueError("ends_at must be after starts_at")
         return self
+
+
+class DateRange(BaseModel):
+    """Optional filter. Both days are included, in the clinic's timezone."""
+
+    from_date: date | None = None
+    to_date: date | None = None
 
 
 class SlotOut(BaseModel):
