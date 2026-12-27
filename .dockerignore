@@ -3,6 +3,7 @@
 *
 !requirements.txt
 !alembic.ini
+!start.sh
 !migrations
 !app
 **/__pycache__
