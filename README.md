@@ -42,6 +42,22 @@ docker compose --profile app run --rm api python -m app.auth.create_owner
 
 Stop your own `uvicorn` first, because both use port 8000.
 
+## Deploy it
+
+| Part | Runs on |
+|---|---|
+| API | Render, set up by `render.yaml` |
+| Database | Neon (PostgreSQL) |
+| Reminder worker | GitHub Actions, every hour, set up by `.github/workflows/reminders.yml` |
+| Emails | Any SMTP provider that supports STARTTLS on port 587, such as Brevo |
+
+1. Create a PostgreSQL database on Neon and copy its connection string.
+2. On Render, create a Blueprint from this repository and paste the connection string as `DATABASE_URL`. Render updates the tables every time it deploys.
+3. Create the platform owner from your own computer, with `DATABASE_URL` set to the live database: `python -m app.auth.create_owner`
+4. In the GitHub repository settings, add the Actions secrets `DATABASE_URL`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` and `EMAIL_FROM`. Then add the variable `REMINDERS_ENABLED` with the value `true`.
+
+A free Render service sleeps when nobody uses it, so the first request can take about a minute.
+
 ## Run the checks
 
 ```bash
@@ -124,6 +140,6 @@ Rescheduling changes the slot on the existing booking in one update, instead of 
 
 ## How reminders work
 
-Booking, moving or cancelling also updates the reminder, in the same transaction. The worker looks for due reminders every minute and marks each one as sent. Several workers can run at once, because each reminder is locked while it is being sent.
+Booking, moving or cancelling also updates the reminder, in the same transaction. The worker looks for due reminders every minute, or every hour when deployed, and marks each one as sent. Several workers can run at once, because each reminder is locked while it is being sent.
 
 If the worker crashes right after sending an email and before saving that, the email is sent again. A rare duplicate is better than a missed reminder. Bookings made less than 24 hours ahead get no reminder.

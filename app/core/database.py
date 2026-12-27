@@ -11,7 +11,9 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import settings
 
-engine = create_engine(settings.database_url)
+# pool_pre_ping tests a connection before using it. The hosted database closes idle ones
+# when it goes to sleep, and the next request would fail without this.
+engine = create_engine(settings.database_url, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine)
 
 

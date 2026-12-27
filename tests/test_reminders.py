@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select, update
 
 from app.core.database import SessionLocal
-from app.reminders import service
+from app.reminders import service, worker
 from app.reminders.models import Notification
 from app.slots.models import Slot
 
@@ -195,3 +195,27 @@ def test_two_workers_at_once_send_one_email(booking_id, sent, monkeypatch):
         list(pool.map(run_worker, range(2)))
 
     assert len(sent) == 1
+
+
+def test_run_once_sends_and_stops(booking_id, sent):
+    make_reminders_due()
+
+    worker.main(["--once"])
+
+    assert len(sent) == 1
+
+
+def test_run_once_reports_a_failed_email(booking_id, monkeypatch, caplog):
+    def fail(to: str, subject: str, text: str) -> None:
+        raise OSError(f"{to} was refused")
+
+    monkeypatch.setattr(service, "send_email", fail)
+    make_reminders_due()
+
+    # Exits with an error, so GitHub Actions marks the run as failed.
+    with pytest.raises(SystemExit, match="1 reminder"):
+        worker.main(["--once"])
+
+    # Logs may be readable by others, so they never contain a patient's email.
+    assert "OSError" in caplog.text
+    assert ALI not in caplog.text
