@@ -31,6 +31,17 @@ Open http://localhost:8000/docs to try the endpoints.
 
 The database is published on port 5433, so it doesn't clash with a PostgreSQL server already running on 5432.
 
+### Or run everything in Docker
+
+You only need Docker and a `.env` file with `JWT_SECRET` set. This builds the image, updates the database, and starts the API and the worker:
+
+```bash
+docker compose --profile app up --build -d
+docker compose --profile app run --rm api python -m app.auth.create_owner
+```
+
+Stop your own `uvicorn` first, because both use port 8000.
+
 ## Run the checks
 
 ```bash

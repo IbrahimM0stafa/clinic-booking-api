@@ -1,0 +1,8 @@
+# Ignore everything, then allow only what the image needs. A secret such as .env can
+# never end up in the image by accident.
+*
+!requirements.txt
+!alembic.ini
+!migrations
+!app
+**/__pycache__

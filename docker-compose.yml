@@ -1,3 +1,15 @@
+# Shared by the three app services below. They only start with "--profile app".
+x-app: &app
+  build: .
+  image: clinic-booking-api
+  profiles: [app]
+  env_file: .env # for JWT_SECRET
+  environment:
+    # Inside Docker, the other containers are reached by name, not localhost.
+    DATABASE_URL: postgresql+psycopg://clinic:clinic@db:5432/clinic
+    SMTP_HOST: mail
+    SMTP_PORT: "1025"
+
 services:
   db:
     image: postgres:17
@@ -12,6 +24,11 @@ services:
       - db-data:/var/lib/postgresql/data
       # Runs once, when the database is first created.
       - ./create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql
+    healthcheck:
+      # -h makes it wait for the real server, not the temporary one used for setup.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "clinic"]
+      interval: 5s
+      retries: 10
 
   # Catches every email instead of sending it. Read them at http://localhost:8025
   mail:
@@ -19,6 +36,29 @@ services:
     ports:
       - "127.0.0.1:1025:1025" # the worker sends emails here
       - "127.0.0.1:8025:8025" # web page
+
+  # Updates the tables, then stops. The API and the worker wait for it.
+  migrate:
+    <<: *app
+    command: alembic upgrade head
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *app
+    command: python -m app.reminders.worker
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
 volumes:
   db-data:
