@@ -7,8 +7,8 @@ services:
     plan: free
     region: frankfurt
     autoDeployTrigger: checksPass # deploy main only after its CI checks pass
-    # Update the tables, then start. "exec" lets uvicorn receive Render's stop signal.
-    dockerCommand: /bin/sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    # Render doesn't handle quotes in this command well, so the steps are in a script.
+    dockerCommand: sh start.sh
     # A page that doesn't use the database, so these checks don't keep it awake.
     healthCheckPath: /docs
     envVars:
