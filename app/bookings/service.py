@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import ColumnElement, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
@@ -12,12 +12,14 @@ from app.bookings.schemas import (
     BookingCreate,
     BookingDetails,
     BookingEventOut,
-    BookingFilters,
+    ClinicBookingFilters,
+    PatientBookingFilters,
     RescheduleRequest,
 )
 from app.clinics.models import Clinic
 from app.core.database import violated_constraint
 from app.core.errors import ConflictError, NotFoundError
+from app.core.pages import Page
 from app.doctors.models import Doctor
 from app.slots.models import Slot
 from app.slots.service import date_filters
@@ -127,31 +129,29 @@ def reschedule_booking(
 
 
 def list_patient_bookings(
-    db: Session, patient: User, status: BookingStatus | None
-) -> list[BookingDetails]:
-    filters = [Booking.patient_id == patient.id]
-    if status is not None:
-        filters.append(Booking.status == status.value)
-    return find_bookings(db, filters)
+    db: Session, patient: User, wanted: PatientBookingFilters
+) -> Page[BookingDetails]:
+    return find_bookings(db, [Booking.patient_id == patient.id], wanted)
 
 
 def list_clinic_bookings(
-    db: Session, admin: User, wanted: BookingFilters
-) -> list[BookingDetails]:
-    # A booking has no clinic of its own. We find it through the doctor. This comes
-    # first and always applies, so the other filters can only narrow the list.
+    db: Session, admin: User, wanted: ClinicBookingFilters
+) -> Page[BookingDetails]:
+    # A booking has no clinic of its own. We find it through the doctor. This always
+    # applies, so the other filters can only narrow the list.
     filters = [Doctor.clinic_id == admin.clinic_id, *date_filters(wanted)]
     if wanted.doctor_id is not None:
         filters.append(Doctor.id == wanted.doctor_id)
-    if wanted.status is not None:
-        filters.append(Booking.status == wanted.status.value)
-    return find_bookings(db, filters)
+    return find_bookings(db, filters, wanted)
 
 
 def find_bookings(
-    db: Session, filters: list[ColumnElement[bool]]
-) -> list[BookingDetails]:
-    """List bookings in order of time. Each caller must say which ones are allowed."""
+    db: Session, filters: list[ColumnElement[bool]], wanted: PatientBookingFilters
+) -> Page[BookingDetails]:
+    """One page of bookings in order of time, and how many there are in total.
+    Each caller must say which bookings are allowed."""
+    if wanted.status is not None:
+        filters = [*filters, Booking.status == wanted.status.value]
     # One query joins everything, instead of one more query per booking (N+1).
     query = (
         select(
@@ -171,9 +171,17 @@ def find_bookings(
         .join(Clinic, Clinic.id == Doctor.clinic_id)
         .join(User, User.id == Booking.patient_id)
         .where(*filters)
-        .order_by(Slot.starts_at, Booking.id)
     )
-    return [BookingDetails.model_validate(row) for row in db.execute(query)]
+    total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
+    # The id settles the order of bookings at the same time. Without it, a booking
+    # could appear on two pages, or on none.
+    page = (
+        query.order_by(Slot.starts_at, Booking.id)
+        .limit(wanted.limit)
+        .offset(wanted.offset)
+    )
+    items = [BookingDetails.model_validate(row) for row in db.execute(page)]
+    return Page(items=items, total=total)
 
 
 def list_booking_events(

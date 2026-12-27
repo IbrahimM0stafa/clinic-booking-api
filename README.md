@@ -86,6 +86,8 @@ tests/
 
 Dates look like `2030-01-06`, include both days, and use the clinic's timezone.
 
+The two booking lists arrive in pages: `?limit=20&offset=40` skips 40 bookings and returns the next 20. The limit can be up to 100. The response is `{"items": [...], "total": 57}`.
+
 ## How double-booking is prevented
 
 Checking whether a slot is free and then saving is unsafe, because two requests can both see "free" before either one saves. Instead, a partial unique index in PostgreSQL allows only one active booking per slot. The second request fails in the database and the API returns 409.

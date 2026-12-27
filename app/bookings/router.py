@@ -6,16 +6,18 @@ from fastapi import APIRouter, Query
 
 from app.auth.dependencies import CurrentAdmin, CurrentPatient
 from app.bookings import service
-from app.bookings.models import Booking, BookingStatus
+from app.bookings.models import Booking
 from app.bookings.schemas import (
     BookingCreate,
     BookingDetails,
     BookingEventOut,
-    BookingFilters,
     BookingOut,
+    ClinicBookingFilters,
+    PatientBookingFilters,
     RescheduleRequest,
 )
 from app.core.database import Db
+from app.core.pages import Page
 
 router = APIRouter()
 
@@ -39,15 +41,19 @@ def reschedule_booking(
 
 @router.get("/bookings/mine")
 def list_my_bookings(
-    patient: CurrentPatient, db: Db, status: BookingStatus | None = None
-) -> list[BookingDetails]:
-    return service.list_patient_bookings(db, patient, status)
+    patient: CurrentPatient,
+    filters: Annotated[PatientBookingFilters, Query()],
+    db: Db,
+) -> Page[BookingDetails]:
+    return service.list_patient_bookings(db, patient, filters)
 
 
 @router.get("/bookings")
 def list_clinic_bookings(
-    admin: CurrentAdmin, filters: Annotated[BookingFilters, Query()], db: Db
-) -> list[BookingDetails]:
+    admin: CurrentAdmin,
+    filters: Annotated[ClinicBookingFilters, Query()],
+    db: Db,
+) -> Page[BookingDetails]:
     return service.list_clinic_bookings(db, admin, filters)
 
 

@@ -21,7 +21,9 @@ def add_slot(client):
 
 def ids(response, key: str = "id") -> list[int]:
     assert response.status_code == 200, response.text
-    return [item[key] for item in response.json()]
+    body = response.json()
+    items = body["items"] if isinstance(body, dict) else body
+    return [item[key] for item in items]
 
 
 def test_filter_doctors_by_specialty(client, doctor_id):

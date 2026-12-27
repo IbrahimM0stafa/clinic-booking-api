@@ -5,6 +5,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 
 from app.bookings.models import BookingEventType, BookingStatus
+from app.core.pages import PageParams
 from app.slots.schemas import DateRange
 
 
@@ -17,11 +18,14 @@ class RescheduleRequest(BaseModel):
     slot_id: int  # the new slot
 
 
-class BookingFilters(DateRange):
-    """Optional filters for an admin, on top of the dates."""
+class PatientBookingFilters(PageParams):
+    status: BookingStatus | None = None
+
+
+class ClinicBookingFilters(PatientBookingFilters, DateRange):
+    """An admin can also filter by doctor and date."""
 
     doctor_id: int | None = None
-    status: BookingStatus | None = None
 
 
 class BookingOut(BaseModel):
