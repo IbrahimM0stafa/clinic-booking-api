@@ -4,6 +4,7 @@ There is no component scan, so every router and error handler is registered here
 """
 
 from fastapi import FastAPI
+from sqlalchemy.exc import DataError
 
 from app.auth.router import router as auth_router
 from app.bookings.router import router as bookings_router
@@ -15,6 +16,7 @@ from app.core.errors import (
     UnauthorizedError,
     handle_conflict,
     handle_forbidden,
+    handle_invalid_value,
     handle_not_found,
     handle_unauthorized,
 )
@@ -27,6 +29,7 @@ app.add_exception_handler(NotFoundError, handle_not_found)
 app.add_exception_handler(ConflictError, handle_conflict)
 app.add_exception_handler(UnauthorizedError, handle_unauthorized)
 app.add_exception_handler(ForbiddenError, handle_forbidden)
+app.add_exception_handler(DataError, handle_invalid_value)
 
 app.include_router(auth_router)
 app.include_router(clinics_router)

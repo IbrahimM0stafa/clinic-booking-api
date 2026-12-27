@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import ColumnElement, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
@@ -12,19 +12,26 @@ from app.bookings.schemas import (
     BookingCreate,
     BookingDetails,
     BookingEventOut,
+    ClinicBookingFilters,
+    PatientBookingFilters,
     RescheduleRequest,
 )
 from app.clinics.models import Clinic
 from app.core.database import violated_constraint
 from app.core.errors import ConflictError, NotFoundError
+from app.core.pages import Page
 from app.doctors.models import Doctor
+from app.reminders.service import plan_reminder, remove_reminder
 from app.slots.models import Slot
+from app.slots.service import date_filters
+
+SLOT_NOT_FOUND = "Slot not found"
 
 
 def create_booking(db: Session, patient: User, data: BookingCreate) -> Booking:
     slot = db.get(Slot, data.slot_id)
     if slot is None:
-        raise NotFoundError("Slot not found")
+        raise NotFoundError(SLOT_NOT_FOUND)
     if slot.starts_at <= datetime.now(UTC):
         raise ConflictError("This slot is in the past")
 
@@ -43,7 +50,7 @@ def save_with_event(
     user: User,
     old_slot_id: int | None = None,
 ) -> None:
-    """Save a change and its history together: either both are saved or neither is.
+    """Save a change, its history and its reminder together: all of them or none.
     A broken database rule becomes the matching error."""
     try:
         db.flush()  # saves the booking first, so a new one gets its id
@@ -55,6 +62,11 @@ def save_with_event(
             old_slot_id=old_slot_id,
         )
         db.add(event)
+        if booking.status == BookingStatus.CANCELLED.value:
+            remove_reminder(db, booking.id)
+        else:
+            slot = db.get_one(Slot, booking.slot_id)
+            plan_reminder(db, booking.id, slot.starts_at)
         db.commit()
     except IntegrityError as exc:
         db.rollback()
@@ -62,7 +74,7 @@ def save_with_event(
             case "uq_active_booking_per_slot":
                 raise ConflictError("This slot is already booked") from exc
             case "bookings_slot_id_fkey":  # the doctor removed the slot just now
-                raise NotFoundError("Slot not found") from exc
+                raise NotFoundError(SLOT_NOT_FOUND) from exc
         raise  # any other broken rule is a bug, so don't hide it
 
 
@@ -105,7 +117,7 @@ def reschedule_booking(
     booking, old_slot = get_active_booking(db, patient, booking_id)
     new_slot = db.get(Slot, data.slot_id)
     if new_slot is None:
-        raise NotFoundError("Slot not found")
+        raise NotFoundError(SLOT_NOT_FOUND)
     if new_slot.id == old_slot.id:
         raise ConflictError("Your booking is already in this slot")
     if new_slot.doctor_id != old_slot.doctor_id:
@@ -124,17 +136,30 @@ def reschedule_booking(
     return booking
 
 
-def list_patient_bookings(db: Session, patient: User) -> list[BookingDetails]:
-    return find_bookings(db, Booking.patient_id == patient.id)
+def list_patient_bookings(
+    db: Session, patient: User, wanted: PatientBookingFilters
+) -> Page[BookingDetails]:
+    return find_bookings(db, [Booking.patient_id == patient.id], wanted)
 
 
-def list_clinic_bookings(db: Session, admin: User) -> list[BookingDetails]:
-    # A booking has no clinic of its own. We find it through the doctor.
-    return find_bookings(db, Doctor.clinic_id == admin.clinic_id)
+def list_clinic_bookings(
+    db: Session, admin: User, wanted: ClinicBookingFilters
+) -> Page[BookingDetails]:
+    # A booking has no clinic of its own. We find it through the doctor. This always
+    # applies, so the other filters can only narrow the list.
+    filters = [Doctor.clinic_id == admin.clinic_id, *date_filters(wanted)]
+    if wanted.doctor_id is not None:
+        filters.append(Doctor.id == wanted.doctor_id)
+    return find_bookings(db, filters, wanted)
 
 
-def find_bookings(db: Session, allowed: ColumnElement[bool]) -> list[BookingDetails]:
-    """List bookings in order of time. Each caller must say which ones are allowed."""
+def find_bookings(
+    db: Session, filters: list[ColumnElement[bool]], wanted: PatientBookingFilters
+) -> Page[BookingDetails]:
+    """One page of bookings in order of time, and how many there are in total.
+    Each caller must say which bookings are allowed."""
+    if wanted.status is not None:
+        filters = [*filters, Booking.status == wanted.status.value]
     # One query joins everything, instead of one more query per booking (N+1).
     query = (
         select(
@@ -153,10 +178,18 @@ def find_bookings(db: Session, allowed: ColumnElement[bool]) -> list[BookingDeta
         .join(Doctor, Doctor.id == Slot.doctor_id)
         .join(Clinic, Clinic.id == Doctor.clinic_id)
         .join(User, User.id == Booking.patient_id)
-        .where(allowed)
-        .order_by(Slot.starts_at, Booking.id)
+        .where(*filters)
     )
-    return [BookingDetails.model_validate(row) for row in db.execute(query)]
+    total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
+    # The id settles the order of bookings at the same time. Without it, a booking
+    # could appear on two pages, or on none.
+    page = (
+        query.order_by(Slot.starts_at, Booking.id)
+        .limit(wanted.limit)
+        .offset(wanted.offset)
+    )
+    items = [BookingDetails.model_validate(row) for row in db.execute(page)]
+    return Page(items=items, total=total)
 
 
 def list_booking_events(

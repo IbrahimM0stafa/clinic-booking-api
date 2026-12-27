@@ -1,6 +1,8 @@
 """Booking endpoints. Spring equivalent: a @RestController."""
 
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Query
 
 from app.auth.dependencies import CurrentAdmin, CurrentPatient
 from app.bookings import service
@@ -10,9 +12,12 @@ from app.bookings.schemas import (
     BookingDetails,
     BookingEventOut,
     BookingOut,
+    ClinicBookingFilters,
+    PatientBookingFilters,
     RescheduleRequest,
 )
 from app.core.database import Db
+from app.core.pages import Page
 
 router = APIRouter()
 
@@ -35,13 +40,21 @@ def reschedule_booking(
 
 
 @router.get("/bookings/mine")
-def list_my_bookings(patient: CurrentPatient, db: Db) -> list[BookingDetails]:
-    return service.list_patient_bookings(db, patient)
+def list_my_bookings(
+    patient: CurrentPatient,
+    filters: Annotated[PatientBookingFilters, Query()],
+    db: Db,
+) -> Page[BookingDetails]:
+    return service.list_patient_bookings(db, patient, filters)
 
 
 @router.get("/bookings")
-def list_clinic_bookings(admin: CurrentAdmin, db: Db) -> list[BookingDetails]:
-    return service.list_clinic_bookings(db, admin)
+def list_clinic_bookings(
+    admin: CurrentAdmin,
+    filters: Annotated[ClinicBookingFilters, Query()],
+    db: Db,
+) -> Page[BookingDetails]:
+    return service.list_clinic_bookings(db, admin, filters)
 
 
 @router.get("/bookings/{booking_id}/history")

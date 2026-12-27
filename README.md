@@ -19,6 +19,14 @@ python -m app.auth.create_owner    # creates the first platform owner
 uvicorn app.main:app --reload
 ```
 
+Reminder emails are sent by a separate program. Run it in a second terminal:
+
+```bash
+python -m app.reminders.worker
+```
+
+No real emails are sent. Read them in Mailpit at http://localhost:8025.
+
 Open http://localhost:8000/docs to try the endpoints.
 
 The database is published on port 5433, so it doesn't clash with a PostgreSQL server already running on 5432.
@@ -39,7 +47,7 @@ GitHub Actions runs the same checks on every pull request.
 Edit the models, then create a migration, read it, and apply it:
 
 ```bash
-alembic revision --autogenerate --rev-id 0007 -m "describe the change"
+alembic revision --autogenerate --rev-id 0008 -m "describe the change"
 alembic upgrade head
 ```
 
@@ -56,6 +64,7 @@ app/
   doctors/
   slots/
   bookings/
+  reminders/   reminder emails and the worker that sends them
 migrations/    database changes, in order
 tests/
 ```
@@ -72,17 +81,21 @@ tests/
 | GET | `/clinics` | List clinics |
 | GET | `/clinics/{id}/doctors` | List a clinic's doctors |
 | POST | `/doctors` | Add a doctor and their login to your clinic, admins only |
-| GET | `/doctors` | List doctors |
-| GET | `/doctors/{id}/slots` | List free slots |
+| GET | `/doctors` | List doctors. Filter: `specialty` |
+| GET | `/doctors/{id}/slots` | List free slots. Filters: `from_date`, `to_date` |
 | POST | `/slots` | Add a slot to your own schedule, doctors only |
 | DELETE | `/slots/{id}` | Remove your own slot, doctors only (409 if it was ever booked) |
 | POST | `/bookings` | Book a slot, patients only (409 if it is taken) |
-| GET | `/bookings/mine` | See your own bookings, patients only |
-| GET | `/bookings` | See your clinic's bookings, admins only |
+| GET | `/bookings/mine` | See your own bookings, patients only. Filter: `status` |
+| GET | `/bookings` | See your clinic's bookings, admins only. Filters: `doctor_id`, `status`, `from_date`, `to_date` |
 | GET | `/bookings/{id}/history` | See who booked, moved or cancelled, admins only |
-| GET | `/schedule` | See your own slots and who booked them, doctors only |
+| GET | `/schedule` | See your own slots and who booked them, doctors only. Filters: `from_date`, `to_date` |
 | POST | `/bookings/{id}/reschedule` | Move your own booking to another slot with the same doctor |
 | POST | `/bookings/{id}/cancel` | Cancel your own booking, which frees the slot |
+
+Dates look like `2030-01-06`, include both days, and use the clinic's timezone.
+
+The two booking lists arrive in pages: `?limit=20&offset=40` skips 40 bookings and returns the next 20. The limit can be up to 100. The response is `{"items": [...], "total": 57}`.
 
 ## How double-booking is prevented
 
@@ -97,3 +110,9 @@ An exclusion constraint in PostgreSQL refuses a slot if the same doctor already 
 ## How a failed reschedule keeps the booking
 
 Rescheduling changes the slot on the existing booking in one update, instead of cancelling and booking again. If the new slot is taken, the unique index refuses the update and nothing changes.
+
+## How reminders work
+
+Booking, moving or cancelling also updates the reminder, in the same transaction. The worker looks for due reminders every minute and marks each one as sent. Several workers can run at once, because each reminder is locked while it is being sent.
+
+If the worker crashes right after sending an email and before saving that, the email is sent again. A rare duplicate is better than a missed reminder. Bookings made less than 24 hours ahead get no reminder.

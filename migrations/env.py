@@ -10,6 +10,7 @@ import app.auth.models
 import app.bookings.models
 import app.clinics.models
 import app.doctors.models
+import app.reminders.models
 import app.slots.models  # noqa: F401
 from app.core.database import Base, engine
 

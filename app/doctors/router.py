@@ -17,5 +17,5 @@ def create_doctor(data: DoctorCreate, admin: CurrentAdmin, db: Db) -> Doctor:
 
 
 @router.get("/doctors", response_model=list[DoctorOut])
-def list_doctors(db: Db) -> list[Doctor]:
-    return service.list_doctors(db)
+def list_doctors(db: Db, specialty: str | None = None) -> list[Doctor]:
+    return service.list_doctors(db, specialty)

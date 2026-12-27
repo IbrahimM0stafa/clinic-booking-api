@@ -1,5 +1,5 @@
 def test_patient_sees_their_own_bookings(client, booking_id, patient_headers):
-    bookings = client.get("/bookings/mine", headers=patient_headers).json()
+    bookings = client.get("/bookings/mine", headers=patient_headers).json()["items"]
 
     assert len(bookings) == 1
     assert bookings[0].pop("created_at")
@@ -19,18 +19,21 @@ def test_patient_sees_their_own_bookings(client, booking_id, patient_headers):
 def test_cancelled_booking_stays_in_the_list(client, booking_id, patient_headers):
     client.post(f"/bookings/{booking_id}/cancel", headers=patient_headers)
 
-    bookings = client.get("/bookings/mine", headers=patient_headers).json()
+    bookings = client.get("/bookings/mine", headers=patient_headers).json()["items"]
     assert [booking["status"] for booking in bookings] == ["cancelled"]
 
 
 def test_patient_does_not_see_other_patients_bookings(
     client, booking_id, other_patient_headers
 ):
-    assert client.get("/bookings/mine", headers=other_patient_headers).json() == []
+    assert (
+        client.get("/bookings/mine", headers=other_patient_headers).json()["items"]
+        == []
+    )
 
 
 def test_admin_sees_the_clinics_bookings(client, booking_id, admin_headers):
-    bookings = client.get("/bookings", headers=admin_headers).json()
+    bookings = client.get("/bookings", headers=admin_headers).json()["items"]
 
     assert [booking["id"] for booking in bookings] == [booking_id]
 
@@ -41,7 +44,7 @@ def test_admin_does_not_see_another_clinics_bookings(
     response = client.get("/bookings", headers=other_clinic_admin_headers)
 
     assert response.status_code == 200
-    assert response.json() == []
+    assert response.json() == {"items": [], "total": 0}
 
 
 def test_doctor_sees_booked_and_free_slots(
