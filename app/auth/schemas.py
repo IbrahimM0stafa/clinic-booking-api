@@ -33,6 +33,7 @@ class UserOut(BaseModel):
     full_name: str
     phone: str
     role: Role
+    clinic_id: int | None  # only staff have one
 
 
 class TokenOut(BaseModel):
