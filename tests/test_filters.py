@@ -80,6 +80,28 @@ def test_patient_filters_bookings_by_status(client, slot_id, patient_headers):
     assert mine("booked") == [active]
 
 
+def test_patient_filters_bookings_by_date(
+    client, add_slot, doctor_headers, patient_headers, other_patient_headers
+):
+    def book(day: str, hour: str, headers: dict[str, str]) -> int:
+        body = {"slot_id": add_slot(day, hour, doctor_headers)}
+        return client.post("/bookings", json=body, headers=headers).json()["id"]
+
+    first = book("2030-01-06", "10", patient_headers)
+    # 01:00 on 7 January in Cairo is still 6 January in UTC.
+    second = book("2030-01-07", "01", patient_headers)
+    book("2030-01-07", "10", other_patient_headers)  # must never appear
+
+    def mine(filters: str) -> list[int]:
+        path = f"/bookings/mine?{filters}"
+        return ids(client.get(path, headers=patient_headers))
+
+    assert mine("") == [first, second]
+    assert mine("from_date=2030-01-07") == [second]
+    assert mine("to_date=2030-01-06") == [first]
+    assert mine("from_date=2030-01-07&status=cancelled") == []
+
+
 def test_admin_filters_bookings_by_doctor_date_and_status(
     client,
     add_slot,

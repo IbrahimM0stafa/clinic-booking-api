@@ -24,7 +24,20 @@ def test_registering_creates_a_patient(client):
         "full_name": "Ali Hassan",
         "phone": "+201000000000",
         "role": "patient",
+        "clinic_id": None,
     }
+
+
+def test_staff_can_see_which_clinic_they_belong_to(
+    client, admin_headers, doctor_headers, other_clinic_admin_headers, owner_headers
+):
+    def my_clinic(headers):
+        return client.get("/auth/me", headers=headers).json()["clinic_id"]
+
+    assert my_clinic(admin_headers) == 1
+    assert my_clinic(doctor_headers) == 1
+    assert my_clinic(other_clinic_admin_headers) == 2
+    assert my_clinic(owner_headers) is None
 
 
 def test_password_is_saved_as_a_hash(client):

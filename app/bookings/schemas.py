@@ -18,12 +18,12 @@ class RescheduleRequest(BaseModel):
     slot_id: int  # the new slot
 
 
-class PatientBookingFilters(PageParams):
+class PatientBookingFilters(PageParams, DateRange):
     status: BookingStatus | None = None
 
 
-class ClinicBookingFilters(PatientBookingFilters, DateRange):
-    """An admin can also filter by doctor and date."""
+class ClinicBookingFilters(PatientBookingFilters):
+    """An admin can also filter by doctor."""
 
     doctor_id: int | None = None
 
@@ -50,6 +50,8 @@ class BookingDetails(BaseModel):
     starts_at: datetime
     ends_at: datetime
     clinic_name: str
+    clinic_timezone: str  # to show the times as the clinic sees them
+    doctor_id: int  # to find other slots when moving the booking
     doctor_name: str
     patient_name: str
     patient_phone: str
