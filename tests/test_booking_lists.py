@@ -10,6 +10,8 @@ def test_patient_sees_their_own_bookings(client, booking_id, patient_headers):
         "starts_at": "2030-01-06T08:00:00Z",  # 10:00 in Cairo
         "ends_at": "2030-01-06T08:30:00Z",
         "clinic_name": "Nile Clinic",
+        "clinic_timezone": "Africa/Cairo",
+        "doctor_id": 1,
         "doctor_name": "mona",
         "patient_name": "patient",
         "patient_phone": "+201000000000",

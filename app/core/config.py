@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(min_length=32)
     access_token_minutes: int = 30
 
+    # Websites whose pages may call this API from a browser, written as a JSON list.
+    # The default is where Vite, the frontend's development server, runs.
+    cors_origins: list[str] = ["http://localhost:5173"]
+
     # The defaults send to Mailpit, which runs in Docker Compose.
     smtp_host: str = "localhost"
     smtp_port: int = 1025

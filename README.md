@@ -66,7 +66,8 @@ Stop your own `uvicorn` first, because both use port 8000.
 1. Create a PostgreSQL database on Neon and copy its connection string.
 2. On Render, create a Blueprint from this repository and paste the connection string as `DATABASE_URL`. Render updates the tables every time it deploys.
 3. Create the platform owner from your own computer, with `DATABASE_URL` set to the live database: `python -m app.auth.create_owner`
-4. In the GitHub repository settings, add the Actions secrets `DATABASE_URL`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` and `EMAIL_FROM`. Then add the variable `REMINDERS_ENABLED` with the value `true`.
+4. If a website will use the API, set `CORS_ORIGINS` on Render to its address, such as `["https://example.com"]`. Browsers block every other website.
+5. In the GitHub repository settings, add the Actions secrets `DATABASE_URL`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` and `EMAIL_FROM`. Then add the variable `REMINDERS_ENABLED` with the value `true`.
 
 A free Render service sleeps when nobody uses it, so the first request can take about a minute.
 
@@ -136,7 +137,7 @@ tests/
 | POST | `/slots` | Add a slot to your own schedule, doctors only |
 | DELETE | `/slots/{id}` | Remove your own slot, doctors only (409 if it was ever booked) |
 | POST | `/bookings` | Book a slot, patients only (409 if it is taken) |
-| GET | `/bookings/mine` | See your own bookings, patients only. Filter: `status` |
+| GET | `/bookings/mine` | See your own bookings, patients only. Filters: `status`, `from_date`, `to_date` |
 | GET | `/bookings` | See your clinic's bookings, admins only. Filters: `doctor_id`, `status`, `from_date`, `to_date` |
 | GET | `/bookings/{id}/history` | See who booked, moved or cancelled, admins only |
 | GET | `/schedule` | See your own slots and who booked them, doctors only. Filters: `from_date`, `to_date` |

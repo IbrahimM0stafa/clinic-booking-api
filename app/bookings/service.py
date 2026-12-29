@@ -147,7 +147,7 @@ def list_clinic_bookings(
 ) -> Page[BookingDetails]:
     # A booking has no clinic of its own. We find it through the doctor. This always
     # applies, so the other filters can only narrow the list.
-    filters = [Doctor.clinic_id == admin.clinic_id, *date_filters(wanted)]
+    filters = [Doctor.clinic_id == admin.clinic_id]
     if wanted.doctor_id is not None:
         filters.append(Doctor.id == wanted.doctor_id)
     return find_bookings(db, filters, wanted)
@@ -158,6 +158,7 @@ def find_bookings(
 ) -> Page[BookingDetails]:
     """One page of bookings in order of time, and how many there are in total.
     Each caller must say which bookings are allowed."""
+    filters = [*filters, *date_filters(wanted)]
     if wanted.status is not None:
         filters = [*filters, Booking.status == wanted.status.value]
     # One query joins everything, instead of one more query per booking (N+1).
@@ -170,6 +171,8 @@ def find_bookings(
             Slot.starts_at,
             Slot.ends_at,
             Clinic.name.label("clinic_name"),
+            Clinic.timezone.label("clinic_timezone"),
+            Doctor.id.label("doctor_id"),
             Doctor.name.label("doctor_name"),
             User.full_name.label("patient_name"),
             User.phone.label("patient_phone"),
